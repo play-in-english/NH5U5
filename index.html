@@ -115,6 +115,21 @@ h1{font-size:clamp(38px,9vw,84px);margin:0;color:var(--gold);text-shadow:4px 4px
 .phbox .pill{font-size:inherit;padding:5px 10px}
 .phbox .tip{width:100%;max-width:none}
 .fac{display:none!important}
+.app.mapfs .bar{position:absolute;top:6px;left:6px;width:auto;max-width:190px;flex-direction:column;align-items:stretch;flex-wrap:nowrap;gap:4px;
+  background:rgba(93,39,93,.78);border:3px solid #000;border-radius:10px;padding:5px}
+.app.mapfs .bar .grow{display:none}
+.app.mapfs .bar .chip{font-size:12px;padding:2px 6px;white-space:normal}
+.app.mapfs .bar .chip.code b{font-size:18px}
+.app.mapfs .bar .btn.small{padding:3px 8px;font-size:12px}
+.app.mapfs .bar .stat{display:flex;gap:4px}
+/* final: slim one-row bar ABOVE the map, nothing on top of the map */
+.app.mapfs .stage{position:relative;inset:auto;flex:1;min-height:0}
+.app.mapfs .bar{position:relative;top:auto;left:auto;max-width:none;width:100%;flex-direction:row;align-items:center;flex-wrap:nowrap;gap:6px;
+  background:var(--plum);border:0;border-bottom:3px solid #000;border-radius:0;padding:3px 6px}
+.app.mapfs .bar .grow{display:block;flex:1}
+.app.mapfs .bar .chip{white-space:nowrap;line-height:1.1}
+.app.mapfs .bar .chip .jp{font-size:.7em}
+.app.mapfs .bar .btn.small{padding:2px 8px}
 </style>
 </head>
 <body>
@@ -437,7 +452,7 @@ function makeMap(root){
     if(cv.width!==Math.round(w*dpr)||cv.height!==Math.round(h*dpr)){cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr)}
     g.setTransform(dpr,0,0,dpr,0,0);g.imageSmoothingEnabled=true;
     g.fillStyle='#0b0a16';g.fillRect(0,0,w,h);
-    const cs=Math.min(w/MAPW,h/(MAPH+90)),ox=(w-cs*MAPW)/2,oy=(h-cs*MAPH)/2;
+    const cs=Math.min(w/MAPW,h/(MAPH+30)),ox=(w-cs*MAPW)/2,oy=(h-cs*MAPH)/2;
     if(okImg(MAPIMG))g.drawImage(MAPIMG,ox,oy,MAPW*cs,MAPH*cs);
     const tn=target?new Set(FACNODES[target.fac]):new Set();
     for(const id in NODES){const n=NODES[id],x=ox+n.x*cs,y=oy+n.y*cs,hot=tn.has(id);
@@ -461,7 +476,7 @@ function makeMap(root){
     parts=parts.filter(p=>p.l>0);
     for(const p of parts){p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=900*dt;p.l-=dt*.9;
       g.globalAlpha=Math.max(0,p.l);g.fillStyle=p.c;g.fillRect(ox+p.x*cs,oy+p.y*cs,Math.max(3,cs*12),Math.max(3,cs*12));g.globalAlpha=1}
-    g.fillStyle='rgba(0,0,0,.75)';g.fillRect(w-58,h/2-13,52,26);g.fillStyle='#ffcd75';g.font=`18px ${FONT}`;g.textAlign='center';g.textBaseline='middle';g.fillText('N ▲',w-32,h/2);
+    g.fillStyle='rgba(0,0,0,.75)';g.fillRect(w-58,6,52,26);g.fillStyle='#ffcd75';g.font=`18px ${FONT}`;g.textAlign='center';g.textBaseline='middle';g.fillText('N ▲',w-32,20);
     if(h>w*1.05&&!root.closest('#demoMap')){g.fillStyle='rgba(0,0,0,.8)';g.fillRect(0,h*.2,w,68);g.fillStyle='#ffcd75';g.font=`${Math.min(24,w/18)}px ${FONT}`;g.fillText('↻ Turn your tablet sideways for a BIGGER map',w/2,h*.2+24);g.font=`${Math.min(20,w/22)}px 'DotGothic16',${FONT}`;g.fillText('よこむきにすると ちずが おおきくなるよ',w/2,h*.2+50)}
     requestAnimationFrame(frame);
   }
