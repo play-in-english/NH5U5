@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
-<title>Treasure Town</title>
+<title>This is my town!</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=DotGothic16&family=Fredoka+One&display=swap" rel="stylesheet">
@@ -135,11 +135,9 @@ h1{font-size:clamp(38px,9vw,84px);margin:0;color:var(--gold);text-shadow:4px 4px
 <body>
 
 <div id="home" class="screen">
-  <h1>🚗 Treasure Town!</h1>
-  <p class="sub">Give directions. Drive the car. Find the coins!</p>
-  <div class="sheet" id="sheet"></div>
-  <button class="big b" id="btnMap">🗺️ I am the MAP (Player A)</button>
-  <button class="big a" id="btnExp">🚗 I am the DRIVER (Player B)</button>
+  <h1 style="white-space:nowrap;font-size:min(7.2vw,76px);text-align:center;max-width:100vw">🚗 This is my town!</h1>
+      <button class="big b" id="btnMap">🗺️ PLAYER A : MAP</button>
+  <button class="big a" id="btnExp">🚗 PLAYER B : DRIVER</button>
   <button class="big c" id="btnDemo">Try it on one screen (demo)</button>
   <p class="note">Each group: one device opens the MAP and shows a 6-digit code. The other device opens DRIVER and types that code.</p>
 </div>
@@ -296,6 +294,8 @@ const HY=[0,232,418,627,827,1035,1245];
 const NX={1:{1:435,3:1092,4:1412,5:1742},2:{1:435,2:750,3:1085,4:1410,5:1740},3:{1:425,2:735,3:1068,4:1370,5:1745},
           4:{1:420,2:735,3:1035,4:1325,5:1750},5:{1:350,2:685,3:1030,5:1762},6:{3:1040,5:1765}};
 const VROW={2:[1,3,4,5],3:[1,2,3,4,5],4:[1,2,4,5],5:[1,2,3,5],6:[3,5]};
+/* side streets run out to the left (c0) and right (c6) edge of the town, where a road-work sign stops the car */
+for(const h of[1,2,3,4,5]){NX[h][0]=42;NX[h][6]=2060}
 const nid=(c,h)=>c+'_'+h;
 const NODES={};
 for(const h in NX)for(const c in NX[h]){const id=nid(+c,+h);NODES[id]={id,c:+c,h:+h,x:NX[h][c],y:HY[h],e:[null,null,null,null]}}
@@ -456,6 +456,7 @@ function makeMap(root){
     if(okImg(MAPIMG))g.drawImage(MAPIMG,ox,oy,MAPW*cs,MAPH*cs);
     const tn=target?new Set(FACNODES[target.fac]):new Set();
     for(const id in NODES){const n=NODES[id],x=ox+n.x*cs,y=oy+n.y*cs,hot=tn.has(id);
+      if(n.c===0||n.c===6){g.font=`${Math.max(18,cs*80)}px serif`;g.textAlign='center';g.textBaseline='middle';g.fillText('🚧',x,y);if(!hot)continue}
       g.beginPath();g.arc(x,y,Math.max(3,cs*(hot?13:8)),0,7);g.fillStyle=hot?'rgba(255,215,60,.9)':'rgba(255,255,255,.65)';g.fill();
       g.lineWidth=2;g.strokeStyle=hot?'#7a4b00':'rgba(0,0,0,.45)';g.stroke();
       if(hot){const p=(now/700)%1;g.beginPath();g.arc(x,y,Math.max(5,cs*(14+p*30)),0,7);g.strokeStyle=`rgba(255,215,60,${1-p})`;g.lineWidth=3;g.stroke()}}
@@ -524,6 +525,16 @@ function drawCard(g,fac,cell,d,side){
   HITS.push({fac,x,y:yb-hp,w:wp,h:hp});
   if(d<=3.4&&wp>60)drawPlate(g,fac,f.ja,x+wp/2,yb-hp*.02,wp*.96,Math.max(13,Math.min(24,wp*.09)));
 }
+function drawRoadwork(g,lat,d){
+  const s=SF/d*1.15,x=sX(lat,d),y=sY(d),O='#3b2314';
+  g.save();g.lineWidth=Math.max(1,s*.025);g.strokeStyle=O;
+  g.fillStyle='#555';g.fillRect(x-.36*s,y-.34*s,.05*s,.34*s);g.fillRect(x+.31*s,y-.34*s,.05*s,.34*s);
+  for(let i=0;i<6;i++){g.fillStyle=i%2?'#fff':'#ff7a1a';g.fillRect(x-.4*s+i*.133*s,y-.5*s,.134*s,.17*s)}
+  g.strokeRect(x-.4*s,y-.5*s,.8*s,.17*s);
+  g.fillStyle='#555';g.fillRect(x-.025*s,y-.74*s,.05*s,.25*s);
+  g.fillStyle='#ffc61a';g.beginPath();g.moveTo(x,y-1.12*s);g.lineTo(x+.3*s,y-.6*s);g.lineTo(x-.3*s,y-.6*s);g.closePath();g.fill();g.stroke();
+  g.fillStyle=O;g.font=`${.3*s}px ${FONT}`;g.textAlign='center';g.textBaseline='middle';g.fillText('🚧',x,y-.78*s);
+  g.restore()}
 function drawBarrier(g,d){
   const x0=sX(-RW*1.05,d),x1=sX(RW*1.05,d),y=sY(d),h=.3*SF/d,n=8,w=(x1-x0)/n;
   for(let i=0;i<n;i++){g.fillStyle=i%2?'#fff':'#e23b3b';g.fillRect(x0+i*w,y-h*.95,w+1,h*.45)}
@@ -549,7 +560,7 @@ function drawStreet(g,now,node,dir,zc){
   const addCard=(cells,zcen)=>{for(let s=0;s<2;s++){const cell=cells[s],fac=blockAt(cell.r,cell.k),d=zcen-zc+ZN;
     if(d<.2||d>6.2)continue;
     if(fac)items.push({d,f:()=>drawCard(g,fac,cell,d,s)});
-    else{const lat=s?1.2:-1.2;items.push({d,f:()=>{drawTree(g,lat,d,1.1);drawTree(g,lat*1.9,d+.25,1.2)}})}}};
+    else{const lat=s?1.2:-1.2;items.push({d,f:()=>{drawTree(g,lat*1.9,d+.25,1.2);drawRoadwork(g,lat,d)}})}}};
   for(const sg of segs)for(let j=0;j<sg.len;j++)addCard(cellsFor(sg.from,dir,j),sg.z0+j+.5);
   if(dead){addCard(cellsFor(cur,dir,0),z+.5);const d=z+.95-zc+ZN;if(d>.2)items.push({d,f:()=>drawBarrier(g,d)})}
   /* road */
@@ -710,9 +721,6 @@ function makeDriver(root){
    WIRING: screens + connection by room code
    ===================================================================== */
 const show=id=>{for(const s of document.querySelectorAll('.screen'))s.classList.toggle('hidden',s.id!==id)};
-{const items=[['Car',c=>{drawCarTop(c,45,48,70,0)}],['Coin · 10',c=>drawCoin(c,45,45,34,1,'10')],['Chest · 50',c=>drawChest(c,45,46,78)]];
- for(const[label,fn]of items){const box=document.createElement('div'),c=document.createElement('canvas');c.width=90;c.height=90;
-  fn(c.getContext('2d'));box.appendChild(c);box.appendChild(document.createTextNode(label));$('#sheet').appendChild(box)}}
 $('#joinBack').onclick=()=>show('home');
 
 /* ---------- MAP side: opens a room with a 6-digit code ---------- */
