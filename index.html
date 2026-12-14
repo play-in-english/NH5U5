@@ -907,8 +907,8 @@ function makeDriver(root,mode){
     if(auto)autoT=setTimeout(close,auto);
     refresh();
   }
-  if(hard)showCard('','🚕','Ready?',`Listen to Player A and drive to the passenger.<br>At a junction, tap the name sign of the place where the passenger is waiting!${'<span class="jp">プレイヤーAの はなしを きいて おきゃくさんを むかえに いこう！ こうさてんで おきゃくさんの いる ばしょを タップ！</span>'}`,'Start!');
-  else showCard('','🚗','Ready?',`Listen to Player A and drive to the place.<br>At a junction, tap the name sign of the place you found!${'<span class="jp">プレイヤーAの はなしを きいて うんてんしよう！ こうさてんで みつけた ばしょを タップ！</span>'}`,'Start!');
+  if(hard)showCard('','🚕','Ready?',`Listen to HUMAN GPS and drive to the passenger.<br>At a junction, tap the name sign of the place where the passenger is waiting!${'<span class="jp">人間GPSの はなしを きいて おきゃくさんを むかえに いこう！ こうさてんで おきゃくさんの いる ばしょを タップ！</span>'}`,'Start!');
+  else showCard('','🚗','Ready?',`Listen to HUMAN GPS and drive to the place.<br>At a junction, tap the name sign of the place you found!${'<span class="jp">人間GPSの はなしを きいて うんてんしよう！ こうさてんで みつけた ばしょを タップ！</span>'}`,'Start!');
 
   function slots(){
     const q=quadOf(node),S={FL:null,FR:null,BL:null,BR:null};
