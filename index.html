@@ -162,14 +162,12 @@ h1{font-size:clamp(38px,9vw,84px);margin:0;color:var(--gold);text-shadow:4px 4px
       <p class="pick">① Choose a mode <span class="jp" style="display:inline">モードを えらぼう</span></p>
   <div class="modes">
     <button class="mode easy on" id="modeEasy"><span>😌 EASY</span><span class="jp">ゆるゆるモード</span><small>Find hidden coins and treasure chests!<br>かくれた コインと たからばこを みつけよう</small></button>
-    <button class="mode hard" id="modeHard"><span>💓 HARD</span><span class="jp">心臓バクバクモード</span><small>Pick up passengers, earn yen, and escape the police!<br>おきゃくさんを乗せろ！おかねをかせげ！けいさつからにげろ！</small></button>
+    <button class="mode hard" id="modeHard"><span>💓 HARD</span><span class="jp">心臓バクバクモード</span><small>Pick up passengers, earn yen, and escape the police!<br>おきゃくさんを のせて かせごう！けいさつから にげろ！</small></button>
   </div>
   <p class="pick">② Choose your player <span class="jp" style="display:inline">プレイヤーを えらぼう</span></p>
-  <button class="big b" id="btnMap">🗺️ PLAYER A : HUMAN GPS (人間GPS) </button>
-  <button class="big a" id="btnExp">🚗 PLAYER B : DRIVER(運転手さん)</button>
+  <button class="big b" id="btnMap">🗺️ PLAYER A : HUMAN GPS</button>
+  <button class="big a" id="btnExp">🚗 PLAYER B : DRIVER</button>
   <button class="big c" id="btnDemo">Try it on one screen (demo)</button>
-  <p class="note">Each group: one device opens the MAP and shows a 6-digit code. The other device opens DRIVER and types that code.</p>
-  <p class="note">Player A (MAP) chooses the mode &mdash; Player B (DRIVER) follows automatically.<span class="jp">モードは プレイヤーA(ちず)が えらびます。プレイヤーBは じどうで おなじモードに なります。</span></p>
 </div>
 
 <div id="screenJoin" class="screen hidden">
@@ -547,8 +545,8 @@ function wireHome(btn){let armed=false,t;btn.innerHTML=HOME_LABEL;
   btn.onclick=()=>{if(armed){location.reload();return}armed=true;
     btn.innerHTML=bi('もういちど おして','Tap again = Home');clearTimeout(t);
     t=setTimeout(()=>{armed=false;btn.innerHTML=HOME_LABEL},3000)}}
-const JA_STATUS={'Starting…':'じゅんびちゅう…','Waiting for Driver…':'プレイヤーBを まっています…','Driver connected ✅':'運転手さんが つながったよ！',
-  'Driver disconnected. Waiting…':'運転手さんが いなくなったよ…','Demo mode':'デモ','No internet ❌':'インターネットが ありません'};
+const JA_STATUS={'Starting…':'じゅんびちゅう…','Waiting for Driver…':'プレイヤーBを まっています…','Driver connected ✅':'プレイヤーBが つながったよ！',
+  'Driver disconnected. Waiting…':'プレイヤーBが いなくなったよ…','Demo mode':'デモ','No internet ❌':'インターネットが ありません'};
 
 /* =====================================================================
    MAP VIEW  (Player A)  – sees the whole town and where the prize is
@@ -561,7 +559,7 @@ function makeMap(root,mode){
     <div class="chip st">${bi(JA_STATUS['Starting…'],'Starting…')}</div><button class="btn small home"></button><div class="grow"></div>
     ${modeChip(hard)}${hard?'<div class="chip">💴 <b class="sc">¥0</b></div><div class="chip">🧍 <b class="pk">0</b></div>':'<div class="chip">⭐ <b class="sc">0</b></div>'}<div class="chip">👣 <b class="mv">0</b></div></div>
    <div class="goal"></div>
-   <div class="stage"><canvas></canvas><div class="toast"></div>${hard?alertHtml('🚨 POLICE ALERT! 🚨 Guide the driver to the HIDING PLACE!','けいさつだ！ 運転手さんをかくれ場所までたすけよう！'):''}</div>
+   <div class="stage"><canvas></canvas><div class="toast"></div>${hard?alertHtml('🚨 POLICE ALERT! 🚨 Guide Player B to the HIDING PLACE!','けいさつだ！ プレイヤーBを あんない しよう！'):''}</div>
    </div></div>`;
   const cv=$('canvas',root),g=cv.getContext('2d'),stage=$('.stage',root),toast=$('.toast',root);
   const api={send:()=>{}};
@@ -909,8 +907,8 @@ function makeDriver(root,mode){
     if(auto)autoT=setTimeout(close,auto);
     refresh();
   }
-  if(hard)showCard('','🚕','Ready?',`Listen to Player A and drive to the passenger.<br>At a junction, tap the name sign of the place where the passenger is waiting!${'<span class="jp">人間GPSの はなしを きいて おきゃくさんを むかえに いこう！ こうさてんで おきゃくさんの いる ばしょを タップ！</span>'}`,'Start!');
-  else showCard('','🚗','Ready?',`Listen to Player A and drive to the place.<br>At a junction, tap the name sign of the place you found!${'<span class="jp">人間GPSの はなしを きいて うんてんしよう！ こうさてんで みつけた ばしょを タップ！</span>'}`,'Start!');
+  if(hard)showCard('','🚕','Ready?',`Listen to Player A and drive to the passenger.<br>At a junction, tap the name sign of the place where the passenger is waiting!${'<span class="jp">プレイヤーAの はなしを きいて おきゃくさんを むかえに いこう！ こうさてんで おきゃくさんの いる ばしょを タップ！</span>'}`,'Start!');
+  else showCard('','🚗','Ready?',`Listen to Player A and drive to the place.<br>At a junction, tap the name sign of the place you found!${'<span class="jp">プレイヤーAの はなしを きいて うんてんしよう！ こうさてんで みつけた ばしょを タップ！</span>'}`,'Start!');
 
   function slots(){
     const q=quadOf(node),S={FL:null,FR:null,BL:null,BR:null};
@@ -985,8 +983,8 @@ function makeDriver(root,mode){
         showCard('','person','🚕 New passenger!',`You picked up ${m.p?m.p.desc:'a passenger'}!<br><b>Fare: ${yen(m.fare)}</b><span class="jp">「${F.ja}」で おきゃくさんを のせたよ！ うんちん ${yen(m.fare)}</span>`,'Keep driving!',0,m.p);
       }else if(m.reason==='police'){
         sNope();const H=m.hide&&FACS[m.hide];showCard('no','🚨','NOT NOW!',`The police are chasing you!<br>Go to the <b>${H?m.hide.toUpperCase():'hiding place'}</b> and TAP it to hide.<span class="jp">けいさつが おいかけてくる！ ${H?'「'+H.ja+'」':'かくれる ばしょ'}へ いって タップ！</span>`,'OK',2600);
-      }else if(hard){sNope();showCard('no','🤷','NO PASSENGER HERE.','Check the directions with HUMAN GPS and try again.<span class="jp">ここには おきゃくさんは いないよ。もういちど きいてみよう！</span>','OK',2600)}
-      else{sNope();showCard('no','🤷','NOTHING HERE.','Check the directions with HUMAN GPS and try again.<span class="jp">ここには なにも ないよ。もういちど きいてみよう！</span>','OK',2600)}
+      }else if(hard){sNope();showCard('no','🤷','NO PASSENGER HERE.','Check the directions with Player A and try again.<span class="jp">ここには おきゃくさんは いないよ。もういちど きいてみよう！</span>','OK',2600)}
+      else{sNope();showCard('no','🤷','NOTHING HERE.','Check the directions with Player A and try again.<span class="jp">ここには なにも ないよ。もういちど きいてみよう！</span>','OK',2600)}
     }
   };
 
