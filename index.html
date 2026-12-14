@@ -130,16 +130,46 @@ h1{font-size:clamp(38px,9vw,84px);margin:0;color:var(--gold);text-shadow:4px 4px
 .app.mapfs .bar .chip{white-space:nowrap;line-height:1.1}
 .app.mapfs .bar .chip .jp{font-size:.7em}
 .app.mapfs .bar .btn.small{padding:2px 8px}
+/* ---- POLICE ALERT ---- */
+@keyframes sirenFlash{0%,49%{box-shadow:inset 0 0 70px 20px rgba(255,30,60,.8)}50%,100%{box-shadow:inset 0 0 70px 20px rgba(40,110,255,.8)}}
+@keyframes sirenBar{0%,49%{background:#d62839}50%,100%{background:#2457d6}}
+.sirenfx{position:absolute;inset:0;pointer-events:none;z-index:4;display:none;animation:sirenFlash .6s steps(1) infinite}
+.alertbar{position:absolute;left:0;right:0;top:0;z-index:5;display:none;text-align:center;color:#fff;padding:5px 46px 5px 8px;border-bottom:3px solid #000;
+  animation:sirenBar .6s steps(1) infinite;pointer-events:none;font-size:clamp(15px,2.8vw,24px);line-height:1.15;text-transform:uppercase}
+.alertbar .jp{color:#fff;font-size:.62em;margin-top:1px}
+.alertbar .mute{position:absolute;right:6px;top:50%;transform:translateY(-50%);pointer-events:auto;background:rgba(0,0,0,.6);border:2px solid #fff;border-radius:6px;color:#fff;font-size:16px;padding:2px 6px}
+.stage.alert .sirenfx,.stage.alert .alertbar{display:block}
+.stage.alert .toast{top:74px}
+/* ---- MODE SELECTOR ---- */
+#home{justify-content:flex-start;overflow-y:auto}
+#home>:first-child{margin-top:auto}#home>:last-child{margin-bottom:auto}
+.modes{display:flex;gap:12px;flex-wrap:wrap;justify-content:center;margin:2px 0 4px}
+.mode{display:flex;flex-direction:column;align-items:center;gap:2px;background:#2a2548;color:var(--cream);border:4px solid #000;border-radius:10px;
+  padding:8px 14px;min-width:min(250px,44vw);max-width:300px;box-shadow:0 6px 0 #000;opacity:.62;font-size:clamp(17px,3.2vw,24px);text-transform:uppercase;line-height:1.1}
+.mode .jp{color:inherit;font-size:.68em;opacity:.95}
+.mode small{font-size:12px;letter-spacing:.2px;text-transform:none;line-height:1.25;opacity:.9;margin-top:2px;font-family:'DotGothic16','Fredoka One',sans-serif}
+.mode.on{opacity:1;border-color:var(--gold);transform:translateY(-2px);box-shadow:0 8px 0 #000,0 0 0 3px var(--gold)}
+.mode.easy.on{background:var(--green);color:#000}
+.mode.hard.on{background:var(--red);color:#fff}
+.mode:active{transform:translateY(2px)}
+.pick{font-size:14px;color:var(--gold);margin:0;text-transform:uppercase;letter-spacing:1px}
 </style>
 </head>
 <body>
 
 <div id="home" class="screen">
   <h1 style="white-space:nowrap;font-size:min(7.2vw,76px);text-align:center;max-width:100vw">🚗 This is my town!</h1>
-      <button class="big b" id="btnMap">🗺️ PLAYER A : MAP</button>
-  <button class="big a" id="btnExp">🚗 PLAYER B : DRIVER</button>
+      <p class="pick">① Choose a mode <span class="jp" style="display:inline">モードを えらぼう</span></p>
+  <div class="modes">
+    <button class="mode easy on" id="modeEasy"><span>😌 EASY</span><span class="jp">ゆるゆるモード</span><small>Find hidden coins and treasure chests!<br>かくれた コインと たからばこを みつけよう</small></button>
+    <button class="mode hard" id="modeHard"><span>💓 HARD</span><span class="jp">心臓バクバクモード</span><small>Pick up passengers, earn yen, and escape the police!<br>おきゃくさんを乗せろ！おかねをかせげ！けいさつからにげろ！</small></button>
+  </div>
+  <p class="pick">② Choose your player <span class="jp" style="display:inline">プレイヤーを えらぼう</span></p>
+  <button class="big b" id="btnMap">🗺️ PLAYER A : HUMAN GPS (人間GPS) </button>
+  <button class="big a" id="btnExp">🚗 PLAYER B : DRIVER(運転手さん)</button>
   <button class="big c" id="btnDemo">Try it on one screen (demo)</button>
   <p class="note">Each group: one device opens the MAP and shows a 6-digit code. The other device opens DRIVER and types that code.</p>
+  <p class="note">Player A (MAP) chooses the mode &mdash; Player B (DRIVER) follows automatically.<span class="jp">モードは プレイヤーA(ちず)が えらびます。プレイヤーBは じどうで おなじモードに なります。</span></p>
 </div>
 
 <div id="screenJoin" class="screen hidden">
@@ -163,8 +193,19 @@ h1{font-size:clamp(38px,9vw,84px);margin:0;color:var(--gold);text-shadow:4px 4px
 /* =====================================================================
    SETTINGS
    ===================================================================== */
+/* EASY MODE (ゆるゆるモード): hidden coins and treasure chests */
 const CHEST_CHANCE=0.15;      // chance that the hidden prize is a TREASURE CHEST (50 pts) instead of a coin (10 pts)
 const COIN_PTS=10,CHEST_PTS=50;
+/* HARD MODE (心臓バクバクモード) - TAXI FARES (yen): the further the passenger, the higher the fare.  fare = blocks x a random rate (RATE_MIN..RATE_MAX yen per block)
+   "blocks" = the shortest route from where the car is when the passenger appears to the passenger.
+   The fare is decided the moment the passenger appears, so driving a longer route never pays more.
+   Players are never shown the per-block rate. */
+const FARE_RATE_MIN=400,FARE_RATE_MAX=500,BIG_FARE=2500;
+/* HARD MODE - POLICE ALERT */
+const FIRST_ALERT_MIN_MS=20000,FIRST_ALERT_MAX_MS=40000;   // first alert comes this long after the Driver joins
+const ALERT_MIN_MS=25000,ALERT_MAX_MS=55000;               // later alerts: random wait after the last one ends
+const POLICE_STEP_MS=2500;                                 // every police action (go straight / turn left / turn right) takes this long
+const FINE_YEN=1000;                                       // fine if the police catch the red car
 
 /* =====================================================================
    TINY MQTT CLIENT (built in, no download needed)
@@ -339,6 +380,23 @@ function bonk(){play((a,t)=>{const o=a.createOscillator(),g=a.createGain();o.typ
   o.frequency.setValueAtTime(220,t);o.frequency.exponentialRampToValueAtTime(70,t+.2);
   g.gain.setValueAtTime(.35,t);g.gain.exponentialRampToValueAtTime(.0001,t+.25);o.connect(g);g.connect(a.destination);o.start(t);o.stop(t+.26)})}
 
+/* ---------- POLICE SIREN: loops until stopped ---------- */
+let SIREN=null,SIREN_MUTED=false;
+function setMuted(v){SIREN_MUTED=v;document.querySelectorAll('.mute').forEach(b=>b.textContent=v?'🔇':'🔊');if(SIREN)SIREN.g.gain.value=v?0:.04}
+function sirenStart(){
+  if(SIREN)return;
+  try{
+    const a=audio(),o=a.createOscillator(),g=a.createGain();
+    o.type='sawtooth';o.frequency.value=700;g.gain.value=SIREN_MUTED?0:.04;
+    o.connect(g);g.connect(a.destination);o.start();
+    let hi=true;
+    const tick=()=>{const t=a.currentTime;o.frequency.cancelScheduledValues(t);o.frequency.setValueAtTime(o.frequency.value,t);
+      o.frequency.linearRampToValueAtTime(hi?1000:700,t+.35);hi=!hi};
+    tick();SIREN={o,g,tm:setInterval(tick,500)};
+  }catch(e){}
+}
+function sirenStop(){if(!SIREN)return;clearInterval(SIREN.tm);try{SIREN.o.stop();SIREN.o.disconnect();SIREN.g.disconnect()}catch(e){}SIREN=null}
+
 /* ---------- drawing helpers: coin, chest, car ---------- */
 function drawCoin(g,x,y,r,sq,label){
   g.save();g.translate(x,y);g.scale(Math.max(.1,sq),1);
@@ -371,6 +429,117 @@ function drawCarTop(g,x,y,L,ang){
   g.fillStyle='#fff2a8';g.fillRect(-w*.4,-L*.5+2,w*.22,L*.05);g.fillRect(w*.18,-L*.5+2,w*.22,L*.05);
   g.restore()}
 
+/* ---------- PASSENGERS: every one looks different ---------- */
+const SKINS=['#ffe0c2','#f6c9a0','#e3a876','#c68642','#8d5a2b'];
+const HAIRS=[['#1b1411','black'],['#4a2c17','brown'],['#8b5a2b','light brown'],['#e0b84a','blond'],['#b13e53','red'],['#9a9a9a','gray'],['#3b5dc9','blue'],['#f06ea9','pink']];
+const TOPS=[['#d62839','red'],['#3b5dc9','blue'],['#38b764','green'],['#ffcd3c','yellow'],['#ff8a3c','orange'],['#8e5bd6','purple'],['#f4f4f4','white'],['#2b2b3a','black'],['#f06ea9','pink'],['#2ec4b6','turquoise']];
+const BOTS=[['#2d3a6b','dark blue'],['#2b2b3a','black'],['#6b4a2b','brown'],['#7a7a8a','gray'],['#3d6b3a','dark green'],['#c8a46a','beige']];
+const pickR=a=>a[Math.floor(Math.random()*a.length)];
+function describePassenger(p){
+  const who=p.age==='kid'?(p.f?'little girl':'little boy'):p.age==='senior'?(p.f?'older woman':'older man'):(p.f?'woman':'man');
+  const art=/^[aeiou]/.test(who)?'an':'a';
+  const hairP={short:`short ${p.hn} hair`,long:`long ${p.hn} hair`,pony:`${p.hn} hair in a ponytail`,bun:`${p.hn} hair in a bun`,curly:`curly ${p.hn} hair`,bald:'a bald head'}[p.hs];
+  const accP={glasses:'glasses',sunhat:`${/^[aeiou]/.test(p.accN)?'an':'a'} ${p.accN} sun hat`,cap:`${/^[aeiou]/.test(p.accN)?'an':'a'} ${p.accN} cap`,mask:'a white mask',backpack:'a backpack',headphones:'headphones',scarf:`${/^[aeiou]/.test(p.accN)?'an':'a'} ${p.accN} scarf`,beard:'a beard'};
+  const items=[hairP,...p.acc.map(a=>accP[a])];
+  const list=items.length>1?items.slice(0,-1).join(', ')+' and '+items[items.length-1]:items[0];
+  const A=w=>(/^[aeiou]/.test(w)?'an ':'a ')+w;
+  const clothes=p.kind==='dress'?A(`${p.tn} dress`):p.kind==='skirt'?`${A(`${p.tn} ${p.tw}`)} and ${A(`${p.bn} skirt`)}`:`${A(`${p.tn} ${p.tw}`)} and ${p.bn} pants`;
+  return `${art} ${who} with ${list}, wearing ${clothes}`;
+}
+function makePassenger(){
+  const f=Math.random()<.5,age=pickR(['kid','adult','adult','adult','senior']);
+  const p={f,age,skin:pickR(SKINS)};
+  const hair=age==='senior'?HAIRS[5]:pickR(HAIRS.filter(h=>h[1]!=='gray'));
+  p.hair=hair[0];p.hn=hair[1];
+  p.hs=age==='kid'?(f?pickR(['pony','short','long']):pickR(['short','curly'])):f?pickR(['long','long','pony','bun','short']):pickR(['short','short','curly','bald']);
+  p.kind=f?pickR(['dress','dress','skirt','pants']):'pants';
+  const top=pickR(TOPS);p.top=top[0];p.tn=top[1];
+  p.tw=p.kind==='dress'?'dress':f?pickR(['blouse','T-shirt','sweater','jacket']):pickR(['jacket','T-shirt','sweater','shirt']);
+  let bot=pickR(BOTS);while(bot[1]===p.tn)bot=pickR(BOTS);p.bot=bot[0];p.bn=bot[1];
+  p.shoe=pickR(['#2b2b3a','#f4f4f4','#8d3b2b','#3b5dc9']);
+  const ac=pickR(TOPS);p.accC=ac[0];p.accN=ac[1];
+  let pool=['glasses','sunhat','cap','mask','backpack','headphones','scarf'];
+  if(!f&&age!=='kid')pool.push('beard');
+  const n=pickR([0,1,1,2]);p.acc=[];
+  while(p.acc.length<n&&pool.length){
+    const a=pool.splice(Math.floor(Math.random()*pool.length),1)[0];
+    const hat=x=>x==='sunhat'||x==='cap';
+    if(hat(a)&&p.acc.some(hat))continue;
+    if((a==='headphones'&&p.acc.some(hat))||(hat(a)&&p.acc.includes('headphones')))continue;
+    if(a==='mask'&&p.acc.includes('beard'))continue;
+    if(a==='beard'&&p.acc.includes('mask'))continue;
+    p.acc.push(a);
+  }
+  p.desc=describePassenger(p);
+  return p;
+}
+function drawPerson(g,x,y,s,p,t){            // (x,y) = feet, s = height in pixels, t = time (waves a hand)
+  const k=p.age==='kid'?.72:p.age==='senior'?.95:1,u=s*k/9.4,O='#2a1a14',PI=Math.PI;
+  g.save();g.translate(x,y);g.lineJoin='round';g.lineCap='round';g.lineWidth=Math.max(1,u*.26);g.strokeStyle=O;
+  const box=(bx,by,bw,bh,r,col)=>{g.fillStyle=col;rr(g,bx*u,by*u,bw*u,bh*u,Math.min(r*u,bw*u/2,bh*u/2));g.fill();g.stroke()};
+  const dot=(cx,cy,r,col,st)=>{g.fillStyle=col;g.beginPath();g.arc(cx*u,cy*u,r*u,0,7);g.fill();if(st)g.stroke()};
+  const cap=(cx,cy,rad,col)=>{g.fillStyle=col;g.beginPath();g.arc(cx*u,cy*u,rad*u,PI,PI*2);g.closePath();g.fill();g.stroke()};
+  g.fillStyle='rgba(0,0,0,.25)';g.beginPath();g.ellipse(0,0,2.5*u,.55*u,0,0,7);g.fill();
+  if(p.hs==='long')box(-2,-9.3,4,5.4,1.2,p.hair);                       // long hair behind
+  if(p.acc.includes('backpack'))box(-2.5,-6.1,5,3.5,.9,'#7a4a2b');       // bag behind the body
+  const legC=p.kind==='pants'?p.bot:p.skin;
+  box(-1.3,-3.2,1.2,3,.4,legC);box(.1,-3.2,1.2,3,.4,legC);
+  box(-1.6,-.55,1.55,.55,.25,p.shoe);box(.05,-.55,1.55,.55,.25,p.shoe);
+  box(-2.6,-6,1,2.9,.45,p.top);dot(-2.1,-3,.5,p.skin,true);               // hanging arm
+  box(-1.8,-6.4,3.6,3.6,.8,p.top);                                        // body
+  if(p.kind!=='pants'){g.fillStyle=p.kind==='dress'?p.top:p.bot;g.beginPath();g.moveTo(-1.8*u,-3.7*u);g.lineTo(1.8*u,-3.7*u);g.lineTo(2.6*u,-1.9*u);g.lineTo(-2.6*u,-1.9*u);g.closePath();g.fill();g.stroke()}
+  if(p.tw==='jacket'){g.beginPath();g.moveTo(0,-6.4*u);g.lineTo(0,-3.7*u);g.stroke()}
+  if(p.acc.includes('backpack')){g.strokeStyle='#7a4a2b';g.lineWidth=u*.45;g.beginPath();g.moveTo(-1.1*u,-6.3*u);g.lineTo(-1.1*u,-3.5*u);g.moveTo(1.1*u,-6.3*u);g.lineTo(1.1*u,-3.5*u);g.stroke();g.strokeStyle=O;g.lineWidth=Math.max(1,u*.26)}
+  if(p.acc.includes('scarf'))box(-1.5,-7,3,1,.45,p.accC);
+  g.save();g.translate(2*u,-5.9*u);g.rotate(t===undefined?-.2:-2.5+Math.sin(t/140)*.35);   // waving arm
+  box(-.5,0,1,2.9,.45,p.top);dot(0,3,.5,p.skin,true);g.restore();
+  dot(0,-7.7,1.7,p.skin,true);                                            // head
+  const hr=p.hair;
+  if(p.hs==='short'||p.hs==='long')cap(0,-7.8,1.85,hr);
+  else if(p.hs==='bun'){cap(0,-7.8,1.85,hr);dot(0,-9.8,.8,hr,true)}
+  else if(p.hs==='pony'){cap(0,-7.8,1.85,hr);dot(2,-7.2,.75,hr,true)}
+  else if(p.hs==='curly'){cap(0,-7.8,1.7,hr);for(let i=0;i<6;i++){const a=PI*(1.08+i*.168);dot(Math.cos(a)*1.8,-7.8+Math.sin(a)*1.8,.68,hr,true)}}
+  if(p.acc.includes('beard')){g.fillStyle=hr;g.beginPath();g.ellipse(0,-6.55*u,1.15*u,.65*u,0,0,7);g.fill();g.stroke()}
+  dot(-.6,-7.2,.2,O);dot(.6,-7.2,.2,O);
+  if(!p.acc.includes('mask')&&!p.acc.includes('beard')){g.beginPath();g.arc(0,-6.8*u,.45*u,.15*PI,.85*PI);g.stroke()}
+  if(p.acc.includes('mask'))box(-1.4,-7,2.8,1.1,.45,'#f4f4f4');
+  if(p.acc.includes('glasses')){g.lineWidth=Math.max(1,u*.18);g.beginPath();g.arc(-.6*u,-7.2*u,.5*u,0,7);g.moveTo(1.1*u,-7.2*u);g.arc(.6*u,-7.2*u,.5*u,0,7);g.moveTo(-.1*u,-7.2*u);g.lineTo(.1*u,-7.2*u);g.stroke();g.lineWidth=Math.max(1,u*.26)}
+  if(p.acc.includes('headphones')){g.strokeStyle='#333';g.lineWidth=u*.45;g.beginPath();g.arc(0,-7.8*u,2*u,PI*1.04,PI*1.96);g.stroke();g.strokeStyle=O;g.lineWidth=Math.max(1,u*.26);dot(-2,-7.5,.6,'#333',true);dot(2,-7.5,.6,'#333',true)}
+  if(p.acc.includes('cap')){cap(0,-8,1.9,p.accC);box(-2.1,-8.15,4.2,.55,.27,p.accC)}
+  if(p.acc.includes('sunhat')){g.fillStyle=p.accC;g.beginPath();g.ellipse(0,-8.9*u,3*u,.7*u,0,0,7);g.fill();g.stroke();cap(0,-8.9,1.6,p.accC)}
+  g.restore();
+}
+function drawPoliceTop(g,x,y,L,ang,now){
+  g.save();g.translate(x,y);g.rotate(ang);const w=L*.56,ph=Math.floor(now/250)%2;
+  for(const[sx,col,on]of[[-1,'255,40,70',ph===0],[1,'60,120,255',ph===1]]){if(!on)continue;
+    const gr=g.createRadialGradient(sx*w*.22,0,0,sx*w*.22,0,L*1.35);gr.addColorStop(0,`rgba(${col},.8)`);gr.addColorStop(1,`rgba(${col},0)`);
+    g.fillStyle=gr;g.beginPath();g.arc(sx*w*.22,0,L*1.35,0,7);g.fill()}
+  g.fillStyle='rgba(0,0,0,.28)';g.beginPath();g.ellipse(L*.03,L*.05,w*.62,L*.56,0,0,7);g.fill();
+  g.fillStyle='#111';for(const sx of[-1,1])for(const sy of[-1,1])g.fillRect(sx*w*.5-w*.09,sy*L*.26-L*.1,w*.18,L*.2);
+  g.lineWidth=Math.max(1.5,L*.04);g.strokeStyle='#1d1b2f';g.fillStyle='#f4f6fa';rr(g,-w/2,-L/2,w,L,w*.3);g.fill();g.stroke();
+  g.fillStyle='#22243a';rr(g,-w*.4,-L*.4,w*.8,L*.14,w*.06);g.fill();                                  // front stripe (hood)
+  g.fillStyle='#9fe3ff';rr(g,-w*.38,-L*.22,w*.76,L*.15,w*.08);g.fill();                              // windshield
+  g.fillStyle='#22243a';rr(g,-w*.38,L*.16,w*.76,L*.1,w*.06);g.fill();                                // rear window
+  g.fillStyle='#22243a';g.fillRect(-w*.5+1,L*.04,w-2,L*.07);                                          // door stripe
+  g.fillStyle=ph===0?'#ff2d4d':'#7a1a28';g.fillRect(-w*.4,-L*.045,w*.4,L*.11);                       // siren: red
+  g.fillStyle=ph===1?'#4a86ff':'#1a2a66';g.fillRect(0,-L*.045,w*.4,L*.11);                           // siren: blue
+  g.strokeStyle='#000';g.lineWidth=1.5;g.strokeRect(-w*.4,-L*.045,w*.8,L*.11);
+  g.fillStyle='#fff2a8';g.fillRect(-w*.4,-L*.5+2,w*.22,L*.05);g.fillRect(w*.18,-L*.5+2,w*.22,L*.05);
+  g.restore()}
+
+/* ---------- yen, distances, fares, alert banner ---------- */
+const yen=n=>'¥'+Math.round(n).toLocaleString('en-US');
+function distMap(src){                                  // shortest distance (in blocks) from src to every junction
+  const d={};for(const id in NODES)d[id]=Infinity;d[src]=0;const todo=new Set(Object.keys(NODES));
+  while(todo.size){let u=null;for(const id of todo)if(u===null||d[id]<d[u])u=id;if(d[u]===Infinity)break;todo.delete(u);
+    for(const e of NODES[u].e)if(e&&d[u]+e.len<d[e.to])d[e.to]=d[u]+e.len}
+  return d}
+const calcFare=b=>Math.round(b*(FARE_RATE_MIN+Math.random()*(FARE_RATE_MAX-FARE_RATE_MIN))/10)*10;
+const alertHtml=(en,jp)=>`<div class="sirenfx"></div><div class="alertbar"><span class="en am-en">${en}</span><span class="jp am-jp">${jp}</span><button class="mute">${SIREN_MUTED?'🔇':'🔊'}</button></div>`;
+const setBanner=(root,en,jp)=>{$('.am-en',root).textContent=en;$('.am-jp',root).textContent=jp};
+const modeChip=h=>h?'<div class="chip" style="background:#b13e53;border-color:#000">💓 HARD</div>':'<div class="chip" style="background:#38b764;color:#000;border-color:#000">😌 EASY</div>';
+const wireMute=root=>{$('.mute',root).onclick=e=>{e.stopPropagation();setMuted(!SIREN_MUTED)}};
+
 /* ---------- small helpers ---------- */
 const bi=(jp,en)=>`<span class="jp">${jp}</span><span class="en">${en}</span>`;
 const HOME_LABEL=bi('ホーム','🏠 Home');
@@ -378,24 +547,28 @@ function wireHome(btn){let armed=false,t;btn.innerHTML=HOME_LABEL;
   btn.onclick=()=>{if(armed){location.reload();return}armed=true;
     btn.innerHTML=bi('もういちど おして','Tap again = Home');clearTimeout(t);
     t=setTimeout(()=>{armed=false;btn.innerHTML=HOME_LABEL},3000)}}
-const JA_STATUS={'Starting…':'じゅんびちゅう…','Waiting for Driver…':'プレイヤーBを まっています…','Driver connected ✅':'プレイヤーBが つながったよ！',
-  'Driver disconnected. Waiting…':'プレイヤーBが いなくなったよ…','Demo mode':'デモ','No internet ❌':'インターネットが ありません'};
+const JA_STATUS={'Starting…':'じゅんびちゅう…','Waiting for Driver…':'プレイヤーBを まっています…','Driver connected ✅':'運転手さんが つながったよ！',
+  'Driver disconnected. Waiting…':'運転手さんが いなくなったよ…','Demo mode':'デモ','No internet ❌':'インターネットが ありません'};
 
 /* =====================================================================
    MAP VIEW  (Player A)  – sees the whole town and where the prize is
    ===================================================================== */
-function makeMap(root){
+function makeMap(root,mode){
+  const hard=mode==='hard';
   root.innerHTML=`<div class="app mapfs">
    <div class="bar"><div class="chip">${bi('プレイヤーA・ちず','🗺️ Player A · Map')}</div>
     <div class="chip code"><span>${bi('コード','Code')}</span><b class="cv">----</b></div>
     <div class="chip st">${bi(JA_STATUS['Starting…'],'Starting…')}</div><button class="btn small home"></button><div class="grow"></div>
-    <div class="chip">⭐ <b class="sc">0</b></div><div class="chip">👣 <b class="mv">0</b></div></div>
+    ${modeChip(hard)}${hard?'<div class="chip">💴 <b class="sc">¥0</b></div><div class="chip">🧍 <b class="pk">0</b></div>':'<div class="chip">⭐ <b class="sc">0</b></div>'}<div class="chip">👣 <b class="mv">0</b></div></div>
    <div class="goal"></div>
-   <div class="stage"><canvas></canvas><div class="toast"></div></div>
+   <div class="stage"><canvas></canvas><div class="toast"></div>${hard?alertHtml('🚨 POLICE ALERT! 🚨 Guide the driver to the HIDING PLACE!','けいさつだ！ 運転手さんをかくれ場所までたすけよう！'):''}</div>
    </div></div>`;
   const cv=$('canvas',root),g=cv.getContext('2d'),stage=$('.stage',root),toast=$('.toast',root);
   const api={send:()=>{}};
   let pos={n:START,d:START_DIR},moves=0,score=0,target=null,parts=[],seen=new Set(),lastFac=null,toastT;
+  let pickups=0,floats=[],rides=[],chase=null,alertTimer=null,alertArmed=false,pcx=0,pcy=0,pang=0;
+  api.rides=rides;                         // every fare is recorded here
+  api.getChase=()=>chase;
   const cache={};
   let cx0=NODES[START].x,cy0=NODES[START].y,ang=START_DIR*Math.PI/2;
   const say=(h,ms)=>{toast.innerHTML=h;toast.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>toast.classList.remove('on'),ms||2200)};
@@ -408,14 +581,68 @@ function makeMap(root){
     if(!pool.length){seen=new Set();pool=all.filter(ok)}
     const f=pool[Math.floor(Math.random()*pool.length)];
     seen.add(f);lastFac=f;
-    target={fac:f,kind:Math.random()<CHEST_CHANCE?'chest':'coin',t:performance.now()};
+    const dm=hard?distMap(pos.n):null,dd=hard?Math.min(...(FACNODES[f]||[]).map(id=>dm[id])):0,blocks=isFinite(dd)?Math.max(1,dd):3;
+    if(hard)target={fac:f,p:makePassenger(),blocks,fare:calcFare(blocks),t:performance.now()};      // HARD: a NEW passenger appears somewhere else
+    else target={fac:f,kind:Math.random()<CHEST_CHANCE?'chest':'coin',t:performance.now()};          // EASY: a hidden coin or treasure chest
     beep(660,.12);setTimeout(()=>beep(880,.16),110);
   }
   api.setCode=c=>$('.cv',root).textContent=c;
   api.setStatus=(s,ok)=>{const e=$('.st',root);e.innerHTML=bi(JA_STATUS[s]||'',s);e.classList.toggle('ok',!!ok)};
-  const hb=()=>api.send({t:'hb',score});
-  function setPos(m){if(m.n&&NODES[m.n]){pos={n:m.n,d:m.d|0};if(m.moves!==undefined){moves=m.moves;$('.mv',root).textContent=moves}}}
-  function onTry(m){
+  const hb=()=>api.send({t:'hb',score,alert:!!chase,hide:chase?chase.hide:undefined});
+  function setPos(m){if(m.n&&NODES[m.n]){pos={n:m.n,d:m.d|0};if(m.moves!==undefined){moves=m.moves;$('.mv',root).textContent=moves}if(chase&&pos.n===chase.pn)busted()}}
+  /* ---------- POLICE ALERT ---------- */
+  const rnd=(a,b)=>a+Math.random()*(b-a);
+  if(hard)wireMute(root);
+  function scheduleAlert(a,b){clearTimeout(alertTimer);alertTimer=setTimeout(startChase,rnd(a,b))}
+  function startChase(){
+    if(chase)return;
+    const dm=distMap(pos.n),c=(FACNODES['police station']||[]).filter(id=>dm[id]>=3);   // never right on top of the car
+    if(!c.length){scheduleAlert(4000,7000);return}
+    const pn=c[Math.floor(Math.random()*c.length)],N=NODES[pn];
+    /* the hiding place: a RANDOM place, anywhere (not the police station, not right beside the car) */
+    const far=f=>Math.min(...(FACNODES[f]||[]).map(id=>dm[id]));
+    let hides=FACLIST.map(f=>f.id).filter(f=>f!=='police station'&&far(f)>=2);
+    if(!hides.length)hides=FACLIST.map(f=>f.id).filter(f=>f!=='police station');
+    const hide=hides[Math.floor(Math.random()*hides.length)];
+    chase={pn,pd:0,prev:null,goal:null,hide};pcx=N.x;pcy=N.y;pang=0;
+    setBanner(root,`🚨 POLICE ALERT! 🚨 Guide Player B to the ${hide.toUpperCase()}!`,`けいさつだ！ プレイヤーBを「${FACS[hide].ja}」へ あんない しよう！`);
+    sirenStart();stage.classList.add('alert');
+    say(`🚨 POLICE ALERT! Hide at the ${hide.toUpperCase()}!`,2800);
+    api.send({t:'alert',on:true,hide});hb();
+    chase.tm=setInterval(policeStep,POLICE_STEP_MS);
+  }
+  function endChase(){
+    if(!chase)return;
+    clearInterval(chase.tm);chase=null;sirenStop();stage.classList.remove('alert');
+    scheduleAlert(ALERT_MIN_MS,ALERT_MAX_MS);
+  }
+  function policeStep(){                         // ONE action per tick, just like the driver: go straight, turn left or turn right
+    if(!chase)return;
+    const here=NODES[chase.pn];
+    if(chase.goal===null||!here.e[chase.goal]){     // choose where to head next: towards the red car (80%), or a random way (20%)
+      const dm=distMap(pos.n),cur=dm[chase.pn],opts=[];
+      for(let d=0;d<4;d++){const e=here.e[d];if(e)opts.push({d,to:e.to,dist:dm[e.to]})}
+      const closer=opts.filter(o=>o.dist<cur);let pick;
+      if(closer.length&&Math.random()<.8)pick=closer[Math.floor(Math.random()*closer.length)];
+      else{const away=opts.filter(o=>o.to!==chase.prev),pl=away.length?away:opts;pick=pl[Math.floor(Math.random()*pl.length)]}
+      chase.goal=pick.d;
+    }
+    if(chase.goal===chase.pd){                      // facing the right way: go straight (1 block)
+      chase.prev=chase.pn;chase.pn=here.e[chase.pd].to;chase.goal=null;
+      if(chase.pn===pos.n)busted();
+    }else{                                          // otherwise turn 90 degrees (a U-turn takes two turns)
+      const diff=(chase.goal-chase.pd+4)%4;chase.pd=diff===3?(chase.pd+3)%4:(chase.pd+1)%4;
+    }
+  }
+  function busted(){
+    if(!chase)return;
+    const fine=Math.min(score,FINE_YEN);score-=fine;$('.sc',root).textContent=yen(score);
+    endChase();
+    say(`🚔 YOU ARE UNDER ARREST! Fine: ${yen(fine)}`,3000);sNope();bonk();
+    api.send({t:'caught',fine,score});hb();
+  }
+
+  function onTryEasy(m){                         // EASY MODE (the original game)
     if(!m.id)return;
     if(cache[m.id]){api.send(cache[m.id]);return}
     setPos(m);
@@ -436,8 +663,43 @@ function makeMap(root){
       cache[m.id]=res;api.send(res);
     }
   }
+  const onTry=m=>hard?onTryHard(m):onTryEasy(m);
+  function onTryHard(m){                         // HARD MODE
+    if(!m.id)return;
+    if(cache[m.id]){api.send(cache[m.id]);return}
+    setPos(m);
+    const here=(FACNODES[m.fac]||[]).includes(pos.n);
+    let res;
+    if(chase){                                    // during an alert only the hiding place counts
+      const hide=chase.hide;
+      if(m.fac===hide&&here){
+        res={t:'result',id:m.id,ok:true,kind:'escape',fac:m.fac,hide,score};
+        endChase();say(`✅ Hid at the ${hide.toUpperCase()}! The police gave up.`,2800);sChest();
+      }else{
+        res={t:'result',id:m.id,ok:false,reason:'police',fac:m.fac,hide,score};
+        say(`🚨 Police! Player B must go to the ${hide.toUpperCase()}!`,2000);sNope();
+      }
+      cache[m.id]=res;api.send(res);hb();return;
+    }
+    if(!!target&&m.fac===target.fac&&here){
+      const T=target,F=FACS[m.fac],fare=T.fare;
+      score+=fare;pickups++;rides.push({fac:m.fac,blocks:T.blocks,fare,passenger:T.p.desc,at:Date.now()});
+      $('.sc',root).textContent=yen(score);$('.pk',root).textContent=pickups;
+      res={t:'result',id:m.id,ok:true,kind:'fare',fac:m.fac,fare,blocks:T.blocks,p:T.p,score};
+      for(let i=0;i<34;i++)parts.push({x:F.cx,y:F.cy,vx:(Math.random()-.5)*420,vy:-Math.random()*420-60,l:1,c:['#ffd23f','#fff','#ef476f','#73eff7'][i%4]});
+      floats.push({x:F.cx,y:F.cy-90,txt:'+'+yen(fare),l:1.8});
+      say(`🚕 Passenger picked up at the ${m.fac.toUpperCase()}! +${yen(fare)}`,2600);
+      fare>=BIG_FARE?sChest():sCoin();
+      cache[m.id]=res;api.send(res);
+      pickTarget();
+    }else{
+      res={t:'result',id:m.id,ok:false,fac:m.fac,score};
+      say(`❌ Player B tapped ${String(m.fac).toUpperCase()}: no passenger there`,2000);sNope();
+      cache[m.id]=res;api.send(res);
+    }
+  }
   api.onMsg=m=>{
-    if(m.t==='hello'){setPos(m);hb()}
+    if(m.t==='hello'){setPos(m);hb();if(hard&&!alertArmed){alertArmed=true;scheduleAlert(FIRST_ALERT_MIN_MS,FIRST_ALERT_MAX_MS)}}
     else if(m.t==='pos'||m.t==='ping')setPos(m);
     else if(m.t==='try')onTry(m);
   };
@@ -454,13 +716,13 @@ function makeMap(root){
     g.fillStyle='#0b0a16';g.fillRect(0,0,w,h);
     const cs=Math.min(w/MAPW,h/(MAPH+30)),ox=(w-cs*MAPW)/2,oy=(h-cs*MAPH)/2;
     if(okImg(MAPIMG))g.drawImage(MAPIMG,ox,oy,MAPW*cs,MAPH*cs);
-    const tn=target?new Set(FACNODES[target.fac]):new Set();
+    const tn=chase?new Set(FACNODES[chase.hide]||[]):target?new Set(FACNODES[target.fac]):new Set();
     for(const id in NODES){const n=NODES[id],x=ox+n.x*cs,y=oy+n.y*cs,hot=tn.has(id);
       if(n.c===0||n.c===6){g.font=`${Math.max(18,cs*80)}px serif`;g.textAlign='center';g.textBaseline='middle';g.fillText('🚧',x,y);if(!hot)continue}
       g.beginPath();g.arc(x,y,Math.max(3,cs*(hot?13:8)),0,7);g.fillStyle=hot?'rgba(255,215,60,.9)':'rgba(255,255,255,.65)';g.fill();
       g.lineWidth=2;g.strokeStyle=hot?'#7a4b00':'rgba(0,0,0,.45)';g.stroke();
       if(hot){const p=(now/700)%1;g.beginPath();g.arc(x,y,Math.max(5,cs*(14+p*30)),0,7);g.strokeStyle=`rgba(255,215,60,${1-p})`;g.lineWidth=3;g.stroke()}}
-    if(target){
+    if(target&&!hard){                                                      // EASY: the hidden coin / treasure chest
       const F=FACS[target.fac],x=ox+F.cx*cs,y=oy+F.cy*cs,k=Math.min(1,(now-target.t)/600),sc=k<1?1+2.7*Math.pow(k-1,3)+1.7*Math.pow(k-1,2):1;
       const pulse=(now/900)%1;
       g.beginPath();g.ellipse(x,y,cs*(90+pulse*30),cs*(52+pulse*18),0,0,7);g.strokeStyle=`rgba(255,215,60,${1-pulse})`;g.lineWidth=4;g.stroke();
@@ -470,13 +732,40 @@ function makeMap(root){
       const ay=y-cs*95-Math.abs(Math.sin(now/200))*cs*14;
       g.fillStyle='#ef476f';g.strokeStyle='#000';g.lineWidth=3;g.beginPath();g.moveTo(x,ay+cs*24);g.lineTo(x-cs*20,ay-cs*6);g.lineTo(x+cs*20,ay-cs*6);g.closePath();g.stroke();g.fill();
     }
+    if(target&&hard){                                                       // HARD: the waiting passenger
+      const F=FACS[target.fac],x=ox+F.cx*cs,y=oy+F.cy*cs,k=Math.min(1,(now-target.t)/600),sc=k<1?1+2.7*Math.pow(k-1,3)+1.7*Math.pow(k-1,2):1;
+      const pulse=(now/900)%1;
+      g.beginPath();g.ellipse(x,y,cs*(90+pulse*30),cs*(52+pulse*18),0,0,7);g.strokeStyle=`rgba(255,215,60,${1-pulse})`;g.lineWidth=4;g.stroke();
+      const ph=Math.max(30,cs*78)*Math.max(.05,sc),fy=y+cs*22-Math.abs(Math.sin(now/300))*cs*5;
+      drawPerson(g,x,fy,ph,target.p,now);                                   // the waiting passenger (smaller than the building)
+      const fs=Math.max(9,cs*21*Math.min(1,sc)),msg='Hey, Taxi! ✋';
+      g.font=`${fs}px ${FONT}`;const tw=g.measureText(msg).width,bw=tw+fs*1.3,bh=fs*1.75,by=fy-ph*1.08-bh-fs*.5;
+      g.fillStyle='#fff';g.strokeStyle='#000';g.lineWidth=2;rr(g,x-bw/2,by,bw,bh,fs*.45);g.fill();g.stroke();
+      g.beginPath();g.moveTo(x-fs*.3,by+bh-1);g.lineTo(x,by+bh+fs*.45);g.lineTo(x+fs*.3,by+bh-1);g.closePath();g.fill();g.stroke();
+      g.fillStyle='#fff';g.fillRect(x-fs*.26,by+bh-3,fs*.52,5);
+      g.fillStyle='#d62839';g.textAlign='center';g.textBaseline='middle';g.fillText(msg,x,by+bh/2+fs*.04);
+    }
+    if(chase){                                                              // "hide here" marker on the hiding place
+      const B=FACS[chase.hide],x=ox+B.cx*cs,y=oy+B.cy*cs,p=(now/500)%1;
+      g.beginPath();g.ellipse(x,y,cs*(100+p*40),cs*(60+p*22),0,0,7);g.strokeStyle=`rgba(255,60,90,${1-p})`;g.lineWidth=5;g.stroke();
+      g.font=`${Math.max(26,cs*110)}px serif`;g.textAlign='center';g.textBaseline='middle';g.fillText('📍',x,y-Math.abs(Math.sin(now/220))*cs*16);
+      g.font=`${Math.max(14,cs*40)}px ${FONT}`;g.lineWidth=5;g.strokeStyle='#000';g.strokeText('HIDE HERE!',x,y+cs*62);g.fillStyle='#fff';g.fillText('HIDE HERE!',x,y+cs*62);
+    }
     const n=NODES[pos.n]||NODES[START];
     cx0+=(n.x-cx0)*Math.min(1,dt*7);cy0+=(n.y-cy0)*Math.min(1,dt*7);
     let ta=pos.d*Math.PI/2,df=((ta-ang+Math.PI*3)%(Math.PI*2))-Math.PI;ang+=df*Math.min(1,dt*12);
     drawCarTop(g,ox+cx0*cs,oy+cy0*cs,cs*105,ang);
+    if(chase){                                                              // the police car (flashing siren)
+      const N=NODES[chase.pn];pcx+=(N.x-pcx)*Math.min(1,dt*3.5);pcy+=(N.y-pcy)*Math.min(1,dt*3.5);
+      const t2=chase.pd*Math.PI/2,d2=((t2-pang+Math.PI*3)%(Math.PI*2))-Math.PI;pang+=d2*Math.min(1,dt*10);
+      drawPoliceTop(g,ox+pcx*cs,oy+pcy*cs,cs*105,pang,now);
+    }
     parts=parts.filter(p=>p.l>0);
     for(const p of parts){p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=900*dt;p.l-=dt*.9;
       g.globalAlpha=Math.max(0,p.l);g.fillStyle=p.c;g.fillRect(ox+p.x*cs,oy+p.y*cs,Math.max(3,cs*12),Math.max(3,cs*12));g.globalAlpha=1}
+    floats=floats.filter(f=>f.l>0);
+    for(const f of floats){f.y-=70*dt;f.l-=dt;g.globalAlpha=Math.max(0,Math.min(1,f.l));g.font=`${Math.max(22,cs*64)}px ${FONT}`;g.textAlign='center';g.textBaseline='middle';
+      g.lineWidth=5;g.strokeStyle='#000';g.strokeText(f.txt,ox+f.x*cs,oy+f.y*cs);g.fillStyle='#ffd23f';g.fillText(f.txt,ox+f.x*cs,oy+f.y*cs);g.globalAlpha=1}
     g.fillStyle='rgba(0,0,0,.75)';g.fillRect(w-58,6,52,26);g.fillStyle='#ffcd75';g.font=`18px ${FONT}`;g.textAlign='center';g.textBaseline='middle';g.fillText('N ▲',w-32,20);
     if(h>w*1.05&&!root.closest('#demoMap')){g.fillStyle='rgba(0,0,0,.8)';g.fillRect(0,h*.2,w,68);g.fillStyle='#ffcd75';g.font=`${Math.min(24,w/18)}px ${FONT}`;g.fillText('↻ Turn your tablet sideways for a BIGGER map',w/2,h*.2+24);g.font=`${Math.min(20,w/22)}px 'DotGothic16',${FONT}`;g.fillText('よこむきにすると ちずが おおきくなるよ',w/2,h*.2+50)}
     requestAnimationFrame(frame);
@@ -587,11 +876,12 @@ function drawStreet(g,now,node,dir,zc){
   g.fillStyle='#ff8a96';g.fillRect(CXS-60,SH_-17,120,3);
 }
 
-function makeDriver(root){
+function makeDriver(root,mode){
+  const hard=mode==='hard',fmt=hard?yen:(n=>n);
   root.innerHTML=`<div class="app">
    <div class="bar"><div class="chip">${bi('プレイヤーB・うんてんしゅ','🚗 Player B · Driver')}</div><button class="btn small home"></button><div class="grow"></div>
-    <div class="chip">⭐ <b class="sc">0</b></div></div>
-   <div class="stage"><canvas width="${SW_*2}" height="${SH_*2}"></canvas><div class="toast"></div><div class="overlay"></div></div>
+    ${modeChip(hard)}<div class="chip">${hard?'💴 <b class="sc">¥0</b>':'⭐ <b class="sc">0</b>'}</div></div>
+   <div class="stage"><canvas width="${SW_*2}" height="${SH_*2}"></canvas><div class="toast"></div>${hard?alertHtml('🚨 POLICE ALERT! 🚨 TAP the hiding place','けいさつだ！ かくれる ばしょを タップ！'):''}<div class="overlay"></div></div>
    <div class="fac"></div>
    <div class="ctrl">
     <button class="cbtn L"><i>⬅️</i><span class="en">Turn left</span><span class="jp">ひだりに まがる</span></button>
@@ -607,19 +897,20 @@ function makeDriver(root){
   const say=s=>{toast.textContent=s;toast.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>toast.classList.remove('on'),1300)};
   api.say=say;api.ping=()=>snd({t:'ping'});
   const overlayOpen=()=>!ov.classList.contains('hidden');
-  const setScore=s=>{score=s;$('.sc',root).textContent=score};
+  const setScore=s=>{score=s;$('.sc',root).textContent=fmt(score)};
 
-  function showCard(cls,icon,h2,p,btn,auto){
+  function showCard(cls,icon,h2,p,btn,auto,pspec){
     clearTimeout(autoT);
-    ov.innerHTML=`<div class="card pop ${cls}"><div class="icon">${icon==='coin'||icon==='chest'?'<canvas width="120" height="120"></canvas>':(icon||'')}</div><h2>${h2}</h2><p>${p}</p><button>${btn}</button></div>`;
-    const c=$('canvas',ov);if(c){const k=c.getContext('2d');if(icon==='coin')drawCoin(k,60,60,50,1,'10');else drawChest(k,60,64,104)}
+    ov.innerHTML=`<div class="card pop ${cls}"><div class="icon">${icon==='coin'||icon==='chest'||icon==='person'?'<canvas width="120" height="120"></canvas>':(icon||'')}</div><h2>${h2}</h2><p>${p}</p><button>${btn}</button></div>`;
+    const c=$('canvas',ov);if(c){const k=c.getContext('2d');if(icon==='coin')drawCoin(k,60,60,50,1,'10');else if(icon==='person'&&pspec)drawPerson(k,60,114,108,pspec);else drawChest(k,60,64,104)}
     ov.classList.remove('hidden');
     const close=()=>{clearTimeout(autoT);ov.classList.add('hidden');refresh()};
     $('button',ov).onclick=()=>{beep(520,.1);close()};
     if(auto)autoT=setTimeout(close,auto);
     refresh();
   }
-  showCard('','🚗','Ready?',`Listen to Player A and drive to the place.<br>At a junction, tap the name sign of the place you found!${'<span class="jp">プレイヤーAの はなしを きいて うんてんしよう！ こうさてんで みつけた ばしょを タップ！</span>'}`,'Start!');
+  if(hard)showCard('','🚕','Ready?',`Listen to Player A and drive to the passenger.<br>At a junction, tap the name sign of the place where the passenger is waiting!${'<span class="jp">人間GPSの はなしを きいて おきゃくさんを むかえに いこう！ こうさてんで おきゃくさんの いる ばしょを タップ！</span>'}`,'Start!');
+  else showCard('','🚗','Ready?',`Listen to Player A and drive to the place.<br>At a junction, tap the name sign of the place you found!${'<span class="jp">人間GPSの はなしを きいて うんてんしよう！ こうさてんで みつけた ばしょを タップ！</span>'}`,'Start!');
 
   function slots(){
     const q=quadOf(node),S={FL:null,FR:null,BL:null,BR:null};
@@ -664,15 +955,38 @@ function makeDriver(root){
     pend.sent++;snd({t:'try',id:pend.id,fac:pend.fac})},1500);
 
   api.onConnected=()=>snd({t:'hello'});
+  /* ---------- POLICE ALERT (driver side) ---------- */
+  let chasing=false;
+  if(hard)wireMute(root);
+  function setAlert(on,hide){
+    if(on&&hide&&FACS[hide])setBanner(root,`🚨 POLICE ALERT! 🚨 TAP the ${hide.toUpperCase()} to hide`,`けいさつだ！ 「${FACS[hide].ja}」を タップして かくれよう！`);
+    if(on===chasing)return;chasing=on;
+    $('.stage',root).classList.toggle('alert',on);
+    if(on){clearTimeout(autoT);ov.classList.add('hidden');sirenStart();refresh()}else sirenStop();
+  }
   api.onMsg=m=>{
-    if(m.t==='hb'){if(m.score!==undefined)setScore(m.score)}
+    if(m.t==='hb'){if(m.score!==undefined)setScore(m.score);if(m.alert!==undefined)setAlert(!!m.alert,m.hide)}
+    else if(m.t==='alert')setAlert(!!m.on,m.hide);
+    else if(m.t==='caught'){
+      setAlert(false);pend=null;if(m.score!==undefined)setScore(m.score);sNope();
+      showCard('no','🚔','YOU ARE UNDER ARREST!',`Fine: <b>${yen(m.fine)}</b><span class="jp">たいほ されました… ばっきん ${yen(m.fine)}</span>`,'OK');
+    }
     else if(m.t==='result'&&pend&&m.id===pend.id){
       const fac=pend.fac;pend=null;if(m.score!==undefined)setScore(m.score);
-      if(m.ok){
-        const F=FACS[fac];
-        if(m.kind==='chest'){sChest();showCard('chest','chest','💎 Treasure chest!',`You found the <b>${fac.toUpperCase()}</b>!<br><b>+${m.pts} points</b><span class="jp">「${F.ja}」で たからばこを みつけた！</span>`,'Keep driving!')}
-        else{sCoin();showCard('','coin','🪙 A coin!',`You found the <b>${fac.toUpperCase()}</b>!<br><b>+${m.pts} points</b><span class="jp">「${F.ja}」で コインを みつけた！</span>`,'Keep driving!')}
-      }else{sNope();showCard('no','🤷','NOTHING HERE.','Check the directions with Player A and try again.<span class="jp">ここには なにも ないよ。もういちど きいてみよう！</span>','OK',2600)}
+      if(m.ok&&m.kind==='escape'){
+        setAlert(false);sChest();
+        showCard('chest','✅','ESCAPED!',`You hid at the <b>${fac.toUpperCase()}</b>.<br>The police gave up!<span class="jp">「${FACS[fac].ja}」に かくれた！ けいさつは あきらめたよ！</span>`,'Keep driving!');
+      }else if(m.ok&&m.kind==='chest'){                                   // EASY mode
+        const F=FACS[fac];sChest();showCard('chest','chest','💎 Treasure chest!',`You found the <b>${fac.toUpperCase()}</b>!<br><b>+${m.pts} points</b><span class="jp">「${F.ja}」で たからばこを みつけた！</span>`,'Keep driving!');
+      }else if(m.ok&&m.kind==='coin'){
+        const F=FACS[fac];sCoin();showCard('','coin','🪙 A coin!',`You found the <b>${fac.toUpperCase()}</b>!<br><b>+${m.pts} points</b><span class="jp">「${F.ja}」で コインを みつけた！</span>`,'Keep driving!');
+      }else if(m.ok){                                                     // HARD mode: a passenger
+        const F=FACS[fac];(m.fare>=BIG_FARE)?sChest():sCoin();
+        showCard('','person','🚕 New passenger!',`You picked up ${m.p?m.p.desc:'a passenger'}!<br><b>Fare: ${yen(m.fare)}</b><span class="jp">「${F.ja}」で おきゃくさんを のせたよ！ うんちん ${yen(m.fare)}</span>`,'Keep driving!',0,m.p);
+      }else if(m.reason==='police'){
+        sNope();const H=m.hide&&FACS[m.hide];showCard('no','🚨','NOT NOW!',`The police are chasing you!<br>Go to the <b>${H?m.hide.toUpperCase():'hiding place'}</b> and TAP it to hide.<span class="jp">けいさつが おいかけてくる！ ${H?'「'+H.ja+'」':'かくれる ばしょ'}へ いって タップ！</span>`,'OK',2600);
+      }else if(hard){sNope();showCard('no','🤷','NO PASSENGER HERE.','Check the directions with HUMAN GPS and try again.<span class="jp">ここには おきゃくさんは いないよ。もういちど きいてみよう！</span>','OK',2600)}
+      else{sNope();showCard('no','🤷','NOTHING HERE.','Check the directions with HUMAN GPS and try again.<span class="jp">ここには なにも ないよ。もういちど きいてみよう！</span>','OK',2600)}
     }
   };
 
@@ -723,14 +1037,20 @@ function makeDriver(root){
 const show=id=>{for(const s of document.querySelectorAll('.screen'))s.classList.toggle('hidden',s.id!==id)};
 $('#joinBack').onclick=()=>show('home');
 
+/* ---------- game mode (chosen on the home page) ---------- */
+let MODE='easy';
+const setModeUI=m=>{MODE=m;$('#modeEasy').classList.toggle('on',m==='easy');$('#modeHard').classList.toggle('on',m==='hard')};
+$('#modeEasy').onclick=()=>{setModeUI('easy');beep(520,.08)};
+$('#modeHard').onclick=()=>{setModeUI('hard');beep(300,.08,'sawtooth',.06)};
+
 /* ---------- MAP side: opens a room with a 6-digit code ---------- */
 $('#btnMap').onclick=()=>{
   show('screenMap');
-  const app=makeMap($('#mapRoot'));
+  const mode=MODE,app=makeMap($('#mapRoot'),mode);
   const code=String(Math.floor(Math.pow(10,CODE_LEN-1)+Math.random()*9*Math.pow(10,CODE_LEN-1)));
   app.setCode(code);
   const gate=makeGate(STALE_MS),t0=Date.now();let link=null;
-  const toOwner=m=>link.send(Object.assign({},m,{to:gate.owner}),gate.via);
+  const toOwner=m=>link.send(Object.assign({},m,{to:gate.owner,mode}),gate.via);   // every message tells the Driver which mode we play
   app.send=m=>{if(gate.owner)toOwner(m)};
   const refresh=()=>{
     if(gate.owner)app.setStatus('Driver connected ✅',true);
@@ -778,7 +1098,7 @@ $('#btnGo').onclick=()=>{
       return}
     lastHeard=Date.now();link.chosen=via;
     if(!app){                                                   // first reply from the MAP = we are in
-      stop();app=makeDriver($('#expRoot'));show('screenExp');
+      stop();app=makeDriver($('#expRoot'),m.mode==='hard'?'hard':'easy');show('screenExp');
       app.send=x=>link.send(Object.assign({},x,{sid}));
       app.onConnected();
       timers.push(setInterval(()=>{
@@ -798,7 +1118,7 @@ $('#codeIn').addEventListener('input',e=>{e.target.value=e.target.value.replace(
 
 $('#btnDemo').onclick=()=>{
   show('screenDemo');
-  const m=makeMap($('#demoMap')),e=makeDriver($('#demoExp'));
+  const m=makeMap($('#demoMap'),MODE),e=makeDriver($('#demoExp'),MODE);
   m.send=x=>setTimeout(()=>e.onMsg(x),0);e.send=x=>setTimeout(()=>m.onMsg(x),0);
   m.setCode('DEMO');m.setStatus('Demo mode',true);e.onConnected();
 };
