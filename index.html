@@ -162,11 +162,11 @@ h1{font-size:clamp(38px,9vw,84px);margin:0;color:var(--gold);text-shadow:4px 4px
       <p class="pick">① Choose a mode <span class="jp" style="display:inline">モードを えらぼう</span></p>
   <div class="modes">
     <button class="mode easy on" id="modeEasy"><span>😌 EASY</span><span class="jp">ゆるゆるモード</span><small>Find hidden coins and treasure chests!<br>かくれた コインと たからばこを みつけよう</small></button>
-    <button class="mode hard" id="modeHard"><span>💓 HARD</span><span class="jp">心臓バクバクモード</span><small>Pick up passengers, earn yen, and escape the police!<br>おきゃくさんを のせて かせごう！けいさつから にげろ！</small></button>
+    <button class="mode hard" id="modeHard"><span>💓 HARD</span><span class="jp">心臓バクバクモード</span><small>Pick up passengers, earn yen, and escape the police!<br>おきゃくさんを乗せて、おかねを稼げ！けいさつにつかまるな！</small></button>
   </div>
   <p class="pick">② Choose your player <span class="jp" style="display:inline">プレイヤーを えらぼう</span></p>
   <button class="big b" id="btnMap">🗺️ PLAYER A : HUMAN GPS</button>
-  <button class="big a" id="btnExp">🚗 PLAYER B : DRIVER</button>
+  <button class="big a" id="btnExp">🚗 PLAYER B : Driver (運転手さん)</button>
   <button class="big c" id="btnDemo">Try it on one screen (demo)</button>
 </div>
 
@@ -545,8 +545,8 @@ function wireHome(btn){let armed=false,t;btn.innerHTML=HOME_LABEL;
   btn.onclick=()=>{if(armed){location.reload();return}armed=true;
     btn.innerHTML=bi('もういちど おして','Tap again = Home');clearTimeout(t);
     t=setTimeout(()=>{armed=false;btn.innerHTML=HOME_LABEL},3000)}}
-const JA_STATUS={'Starting…':'じゅんびちゅう…','Waiting for Driver…':'プレイヤーBを まっています…','Driver connected ✅':'プレイヤーBが つながったよ！',
-  'Driver disconnected. Waiting…':'プレイヤーBが いなくなったよ…','Demo mode':'デモ','No internet ❌':'インターネットが ありません'};
+const JA_STATUS={'Starting…':'じゅんびちゅう…','Waiting for Driver…':'運転手さんを まっています…','Driver connected ✅':'運転手さんが つながったよ！',
+  'Driver disconnected. Waiting…':'運転手さんが いなくなったよ…','Demo mode':'デモ','No internet ❌':'インターネットが ありません'};
 
 /* =====================================================================
    MAP VIEW  (Player A)  – sees the whole town and where the prize is
@@ -554,12 +554,12 @@ const JA_STATUS={'Starting…':'じゅんびちゅう…','Waiting for Driver…
 function makeMap(root,mode){
   const hard=mode==='hard';
   root.innerHTML=`<div class="app mapfs">
-   <div class="bar"><div class="chip">${bi('プレイヤーA・ちず','🗺️ Player A · Map')}</div>
+   <div class="bar"><div class="chip">${bi('人間GPS','🗺️ HUMAN GPS')}</div>
     <div class="chip code"><span>${bi('コード','Code')}</span><b class="cv">----</b></div>
     <div class="chip st">${bi(JA_STATUS['Starting…'],'Starting…')}</div><button class="btn small home"></button><div class="grow"></div>
     ${modeChip(hard)}${hard?'<div class="chip">💴 <b class="sc">¥0</b></div><div class="chip">🧍 <b class="pk">0</b></div>':'<div class="chip">⭐ <b class="sc">0</b></div>'}<div class="chip">👣 <b class="mv">0</b></div></div>
    <div class="goal"></div>
-   <div class="stage"><canvas></canvas><div class="toast"></div>${hard?alertHtml('🚨 POLICE ALERT! 🚨 Guide Player B to the HIDING PLACE!','けいさつだ！ プレイヤーBを あんない しよう！'):''}</div>
+   <div class="stage"><canvas></canvas><div class="toast"></div>${hard?alertHtml('🚨 POLICE ALERT! 🚨 Guide the Driver to the HIDING PLACE!','けいさつだ！ 運転手さんを あんない しよう！'):''}</div>
    </div></div>`;
   const cv=$('canvas',root),g=cv.getContext('2d'),stage=$('.stage',root),toast=$('.toast',root);
   const api={send:()=>{}};
@@ -603,7 +603,7 @@ function makeMap(root,mode){
     if(!hides.length)hides=FACLIST.map(f=>f.id).filter(f=>f!=='police station');
     const hide=hides[Math.floor(Math.random()*hides.length)];
     chase={pn,pd:0,prev:null,goal:null,hide};pcx=N.x;pcy=N.y;pang=0;
-    setBanner(root,`🚨 POLICE ALERT! 🚨 Guide Player B to the ${hide.toUpperCase()}!`,`けいさつだ！ プレイヤーBを「${FACS[hide].ja}」へ あんない しよう！`);
+    setBanner(root,`🚨 POLICE ALERT! 🚨 Guide the Driver to the ${hide.toUpperCase()}!`,`けいさつだ！ う運転手さんを「${FACS[hide].ja}」へ あんない しよう！`);
     sirenStart();stage.classList.add('alert');
     say(`🚨 POLICE ALERT! Hide at the ${hide.toUpperCase()}!`,2800);
     api.send({t:'alert',on:true,hide});hb();
@@ -657,7 +657,7 @@ function makeMap(root,mode){
       pickTarget();
     }else{
       res={t:'result',id:m.id,ok:false,fac:m.fac,score};
-      say(`❌ Player B tapped ${String(m.fac).toUpperCase()}: nothing there`,2000);sNope();
+      say(`❌ Driver tapped ${String(m.fac).toUpperCase()}: nothing there`,2000);sNope();
       cache[m.id]=res;api.send(res);
     }
   }
@@ -675,7 +675,7 @@ function makeMap(root,mode){
         endChase();say(`✅ Hid at the ${hide.toUpperCase()}! The police gave up.`,2800);sChest();
       }else{
         res={t:'result',id:m.id,ok:false,reason:'police',fac:m.fac,hide,score};
-        say(`🚨 Police! Player B must go to the ${hide.toUpperCase()}!`,2000);sNope();
+        say(`🚨 Police! The Driver must go to the ${hide.toUpperCase()}!`,2000);sNope();
       }
       cache[m.id]=res;api.send(res);hb();return;
     }
@@ -692,7 +692,7 @@ function makeMap(root,mode){
       pickTarget();
     }else{
       res={t:'result',id:m.id,ok:false,fac:m.fac,score};
-      say(`❌ Player B tapped ${String(m.fac).toUpperCase()}: no passenger there`,2000);sNope();
+      say(`❌ Driver tapped ${String(m.fac).toUpperCase()}: no passenger there`,2000);sNope();
       cache[m.id]=res;api.send(res);
     }
   }
@@ -877,7 +877,7 @@ function drawStreet(g,now,node,dir,zc){
 function makeDriver(root,mode){
   const hard=mode==='hard',fmt=hard?yen:(n=>n);
   root.innerHTML=`<div class="app">
-   <div class="bar"><div class="chip">${bi('プレイヤーB・うんてんしゅ','🚗 Player B · Driver')}</div><button class="btn small home"></button><div class="grow"></div>
+   <div class="bar"><div class="chip">${bi('運転手さん','🚗 Driver')}</div><button class="btn small home"></button><div class="grow"></div>
     ${modeChip(hard)}<div class="chip">${hard?'💴 <b class="sc">¥0</b>':'⭐ <b class="sc">0</b>'}</div></div>
    <div class="stage"><canvas width="${SW_*2}" height="${SH_*2}"></canvas><div class="toast"></div>${hard?alertHtml('🚨 POLICE ALERT! 🚨 TAP the hiding place','けいさつだ！ かくれる ばしょを タップ！'):''}<div class="overlay"></div></div>
    <div class="fac"></div>
@@ -980,11 +980,11 @@ function makeDriver(root,mode){
         const F=FACS[fac];sCoin();showCard('','coin','🪙 A coin!',`You found the <b>${fac.toUpperCase()}</b>!<br><b>+${m.pts} points</b><span class="jp">「${F.ja}」で コインを みつけた！</span>`,'Keep driving!');
       }else if(m.ok){                                                     // HARD mode: a passenger
         const F=FACS[fac];(m.fare>=BIG_FARE)?sChest():sCoin();
-        showCard('','person','🚕 New passenger!',`You picked up ${m.p?m.p.desc:'a passenger'}!<br><b>Fare: ${yen(m.fare)}</b><span class="jp">「${F.ja}」で おきゃくさんを のせたよ！ うんちん ${yen(m.fare)}</span>`,'Keep driving!',0,m.p);
+        showCard('','🚕','SUCCESSFUL PICK UP',`<b>Fare: ${yen(m.fare)}</b><span class="jp">おきゃくさんを のせたよ！<br>うんちん：${yen(m.fare)}</span>`,'Keep driving!');
       }else if(m.reason==='police'){
         sNope();const H=m.hide&&FACS[m.hide];showCard('no','🚨','NOT NOW!',`The police are chasing you!<br>Go to the <b>${H?m.hide.toUpperCase():'hiding place'}</b> and TAP it to hide.<span class="jp">けいさつが おいかけてくる！ ${H?'「'+H.ja+'」':'かくれる ばしょ'}へ いって タップ！</span>`,'OK',2600);
-      }else if(hard){sNope();showCard('no','🤷','NO PASSENGER HERE.','Check the directions with Player A and try again.<span class="jp">ここには おきゃくさんは いないよ。もういちど きいてみよう！</span>','OK',2600)}
-      else{sNope();showCard('no','🤷','NOTHING HERE.','Check the directions with Player A and try again.<span class="jp">ここには なにも ないよ。もういちど きいてみよう！</span>','OK',2600)}
+      }else if(hard){sNope();showCard('no','🤷','NO PASSENGER HERE.','Check the directions with HUMAN GPS and try again.<span class="jp">ここには おきゃくさんは いないよ。もういちど きいてみよう！</span>','OK',2600)}
+      else{sNope();showCard('no','🤷','NOTHING HERE.','Check the directions with HUMAN GPS and try again.<span class="jp">ここには なにも ないよ。もういちど きいてみよう！</span>','OK',2600)}
     }
   };
 
