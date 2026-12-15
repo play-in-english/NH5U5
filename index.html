@@ -51,6 +51,8 @@ h1{font-size:clamp(38px,9vw,84px);margin:0;color:var(--gold);text-shadow:4px 4px
 .foot{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;justify-content:center;padding:8px;background:var(--plum);border-top:4px solid #000}
 .btn.small{background:var(--blue);color:#fff;border:3px solid #000;border-radius:6px;padding:8px 14px;font-size:15px;box-shadow:0 4px 0 #000;text-transform:uppercase}
 .btn.small:active{transform:translateY(3px);box-shadow:0 1px 0 #000}
+.btn.small:disabled{opacity:.6}
+.modebtn{background:#b13e53!important}
 
 .jp{display:block;font-family:'DotGothic16','Fredoka One',sans-serif;font-size:.84em;letter-spacing:1px;line-height:1.25;color:var(--gold);text-transform:none}
 .en{display:block;line-height:1.15}
@@ -561,16 +563,66 @@ function wireHome(btn){let armed=false,t;btn.innerHTML=HOME_LABEL;
 const JA_STATUS={'Starting…':'じゅんびちゅう…','Waiting for Driver…':'運転手さんを まっています…','Driver connected ✅':'運転手さんが つながったよ！',
   'Driver disconnected. Waiting…':'運転手さんが いなくなったよ…','Demo mode':'デモ','No internet ❌':'インターネットが ありません'};
 
+
+/* =====================================================================
+   SWITCH EASY <-> HARD from either screen (the OTHER screen must say YES)
+   ===================================================================== */
+const SEEN_RIDS=new Set();   // shared, so a late duplicate request never pops up twice
+function stageToast(stage,html){
+  let t=$('.mtoast',stage);
+  if(!t){t=document.createElement('div');t.className='mtoast';
+    t.style.cssText='position:absolute;left:50%;top:12px;transform:translateX(-50%);background:#000;color:#ffcd75;padding:6px 16px;border:3px solid #ffcd75;font-size:clamp(16px,3vw,22px);z-index:30;text-align:center;max-width:94%;pointer-events:none;transition:opacity .2s';
+    stage.appendChild(t)}
+  t.innerHTML=html;t.style.opacity=1;clearTimeout(t._h);t._h=setTimeout(()=>t.style.opacity=0,2600)}
+function modeUI(root,stage,o){   // o={me,other,otherJa,get,send,apply}
+  const btn=$('.modebtn',root);let pending=null,pt;
+  const paint=()=>{const h=o.get();
+    btn.innerHTML=pending?bi('へんじを まっています…','⏳ Waiting for '+o.other+'…'):(h?bi('かんたんに かえる','😌 Switch to EASY'):bi('むずかしいに かえる','💓 Switch to HARD'));
+    btn.disabled=!!pending};
+  const closeAsk=()=>{const d=$('.modeask',stage);if(d)d.remove()};
+  const sendMany=m=>{o.send(m);setTimeout(()=>o.send(m),500);setTimeout(()=>o.send(m),1300)};
+  btn.onclick=()=>{
+    if(pending)return;
+    const to=!o.get(),rid=o.me[0]+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
+    pending={rid,to};paint();sendMany({t:'modeReq',rid,to:to?1:0});
+    clearTimeout(pt);pt=setTimeout(()=>{if(pending){pending=null;paint();stageToast(stage,bi(o.otherJa+'から へんじが ないよ','No answer from '+o.other))}},20000)};
+  function ask(m){
+    const sk=o.me+':'+m.rid;if(SEEN_RIDS.has(sk))return;SEEN_RIDS.add(sk);   // per screen, so demo mode (both screens in one page) works too
+    const to=!!m.to;
+    if(to===o.get())return;
+    closeAsk();
+    const d=document.createElement('div');d.className='modeask';
+    d.style.cssText='position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(11,10,22,.92);z-index:40;padding:16px';
+    d.innerHTML=`<div class="card pop"><h2>${to?'💓 HARD MODE?':'😌 EASY MODE?'}<span class="jp" style="color:#ffcd75">${to?'むずかしいモード？':'かんたんモード？'}</span></h2>
+      <p><b>${o.other}</b> wants to switch to <b>${to?'HARD':'EASY'}</b> mode.<br>${to?'HARD = pick up passengers for yen, and escape the police!':'EASY = find coins and treasure chests.'}<br>A new game starts and the score goes back to 0.
+      <span class="jp" style="color:#ffcd75">${o.otherJa}が ${to?'むずかしい':'かんたん'}モードに したいって。あたらしく はじまるよ。いいかな？</span></p>
+      <button class="yes" style="margin:0 6px">YES<span class="jp" style="color:#073b1f;font-size:.55em">いいよ</span></button>
+      <button class="no" style="margin:0 6px;background:#ef476f;color:#fff">NO<span class="jp" style="color:#fff;font-size:.55em">だめ</span></button></div>`;
+    stage.appendChild(d);beep(660,.1);
+    $('.yes',d).onclick=()=>{closeAsk();sendMany({t:'modeRes',rid:m.rid,ok:1,to:m.to});o.apply(to)};
+    $('.no',d).onclick=()=>{closeAsk();sendMany({t:'modeRes',rid:m.rid,ok:0,to:m.to});paint()};
+  }
+  function res(m){
+    if(!pending||m.rid!==pending.rid)return;
+    pending=null;clearTimeout(pt);
+    if(m.ok)o.apply(!!m.to);
+    else stageToast(stage,bi(o.otherJa+'が「だめ」って','❌ '+o.other+' said NO'));
+    paint()}
+  paint();
+  return{paint,ask,res,closeAsk};
+}
+
 /* =====================================================================
    MAP VIEW  (Player A)  – sees the whole town and where the prize is
    ===================================================================== */
-function makeMap(root,mode){
+function makeMap(root,mode,H){
+  H=H||{send:()=>{},switchTo:()=>{}};
   const hard=mode==='hard';
   root.innerHTML=`<div class="app mapfs">
    <div class="bar"><div class="chip">${bi('人間GPS','🗺️ HUMAN GPS')}</div>
     <div class="chip code"><span>${bi('コード','Code')}</span><b class="cv">----</b></div>
     <div class="chip st">${bi(JA_STATUS['Starting…'],'Starting…')}</div><button class="btn small home"></button><div class="grow"></div>
-    ${modeChip(hard)}${hard?'<div class="chip">💴 <b class="sc">¥0</b></div><div class="chip">🧍 <b class="pk">0</b></div>':'<div class="chip">⭐ <b class="sc">0</b></div>'}<div class="chip">👣 <b class="mv">0</b></div></div>
+    ${modeChip(hard)}<button class="btn small modebtn"></button>${hard?'<div class="chip">💴 <b class="sc">¥0</b></div><div class="chip">🧍 <b class="pk">0</b></div>':'<div class="chip">⭐ <b class="sc">0</b></div>'}<div class="chip">👣 <b class="mv">0</b></div></div>
    <div class="goal"></div>
    <div class="stage"><canvas></canvas><div class="toast"></div>${hard?alertHtml('🚨 POLICE ALERT! 🚨 Guide the Driver to the HIDING PLACE!','けいさつだ！ 運転手さんを あんない しよう！'):''}</div>
    </div></div>`;
@@ -728,16 +780,23 @@ function makeMap(root,mode){
     }
   }
   api.onMsg=m=>{
-    if(m.t==='hello'){setPos(m);hb();if(hard&&!alertArmed){alertArmed=true;scheduleAlert(FIRST_ALERT_MIN_MS,FIRST_ALERT_MAX_MS)}}
+    if(hard&&!alertArmed&&(m.t==='hello'||m.t==='pos'||m.t==='ping')){alertArmed=true;scheduleAlert(FIRST_ALERT_MIN_MS,FIRST_ALERT_MAX_MS)}
+    if(m.t==='hello'){setPos(m);hb()}
     else if(m.t==='pos'||m.t==='ping')setPos(m);
     else if(m.t==='try')onTry(m);
+    else if(m.t==='modeReq')mui.ask(m);
+    else if(m.t==='modeRes')mui.res(m);
   };
   api.hb=hb;
   wireHome($('.home',root));
+  const mui=modeUI(root,stage,{me:'Map',other:'Driver',otherJa:'運転手さん',get:()=>hard,send:m=>H.send(m),apply:to=>H.switchTo(to?'hard':'easy')});
+  let dead=false;
+  api.destroy=()=>{dead=true;clearTimeout(alertTimer);if(chase){clearInterval(chase.tm);chase=null}sirenStop();api.send=()=>{};api.onMsg=()=>{}};
   pickTarget();
 
   let last=performance.now();
   function frame(now){
+    if(dead)return;
     const dt=Math.min(.05,(now-last)/1000);last=now;
     const dpr=window.devicePixelRatio||1,w=stage.clientWidth,h=stage.clientHeight;
     if(cv.width!==Math.round(w*dpr)||cv.height!==Math.round(h*dpr)){cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr)}
@@ -904,11 +963,12 @@ function drawStreet(g,now,node,dir,zc){
   g.fillStyle='#ff8a96';g.fillRect(CXS-60,SH_-17,120,3);
 }
 
-function makeDriver(root,mode){
+function makeDriver(root,mode,H){
+  H=H||{send:()=>{},switchTo:()=>{}};
   const hard=mode==='hard',fmt=hard?yen:(n=>n);
   root.innerHTML=`<div class="app">
    <div class="bar"><div class="chip">${bi('運転手さん','🚗 Driver')}</div><button class="btn small home"></button><div class="grow"></div>
-    ${modeChip(hard)}<div class="chip">${hard?'💴 <b class="sc">¥0</b>':'⭐ <b class="sc">0</b>'}</div></div>
+    ${modeChip(hard)}<button class="btn small modebtn"></button><div class="chip">${hard?'💴 <b class="sc">¥0</b>':'⭐ <b class="sc">0</b>'}</div></div>
    <div class="stage"><canvas width="${SW_*2}" height="${SH_*2}"></canvas><div class="toast"></div>${hard?alertHtml('🚨 POLICE ALERT! 🚨 TAP the hiding place','けいさつだ！ かくれる ばしょを タップ！'):''}<div class="overlay"></div></div>
    <div class="fac"></div>
    <div class="ctrl">
@@ -978,7 +1038,7 @@ function makeDriver(root,mode){
     for(let i=HITS.length-1;i>=0;i--){const h=HITS[i];
       if(x>=h.x&&x<=h.x+h.w&&y>=h.y&&y<=h.y+h.h){tryFac(h.fac);return}}
   });
-  setInterval(()=>{if(!pend)return;
+  const pendIv=setInterval(()=>{if(!pend)return;
     if(pend.sent>=6){pend=null;say('No answer… try again');refresh();return}
     pend.sent++;snd({t:'try',id:pend.id,fac:pend.fac})},1500);
 
@@ -993,6 +1053,8 @@ function makeDriver(root,mode){
     if(on){clearTimeout(autoT);ov.classList.add('hidden');sirenStart();refresh()}else sirenStop();
   }
   api.onMsg=m=>{
+    if(m.t==='modeReq'){mui.ask(m);return}
+    if(m.t==='modeRes'){mui.res(m);return}
     if(m.t==='hb'){if(m.score!==undefined)setScore(m.score);if(m.alert!==undefined)setAlert(!!m.alert,m.hide)}
     else if(m.t==='alert')setAlert(!!m.on,m.hide);
     else if(m.t==='caught'){
@@ -1032,11 +1094,16 @@ function makeDriver(root,mode){
     snd({t:'pos'});refresh();
   }
   $('.L',root).onclick=()=>act('L');$('.G',root).onclick=()=>act('G');$('.R',root).onclick=()=>act('R');
-  addEventListener('keydown',e=>{const k=e.key;
-    if(k==='ArrowLeft'||k==='a')act('L');else if(k==='ArrowRight'||k==='d')act('R');else if(k==='ArrowUp'||k==='w')act('G')});
+  const keyH=e=>{const k=e.key;
+    if(k==='ArrowLeft'||k==='a')act('L');else if(k==='ArrowRight'||k==='d')act('R');else if(k==='ArrowUp'||k==='w')act('G')};
+  addEventListener('keydown',keyH);
+  let dead=false;
+  const mui=modeUI(root,$('.stage',root),{me:'Driver',other:'Human GPS',otherJa:'人間GPS',get:()=>hard,send:m=>H.send(m),apply:to=>{say('⏳ Switching…');H.switchTo(to?'hard':'easy')}});
+  api.destroy=()=>{dead=true;clearTimeout(autoT);clearInterval(pendIv);removeEventListener('keydown',keyH);sirenStop();api.send=()=>{};api.onMsg=()=>{}};
 
   g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';
   function frame(now){
+    if(dead)return;
     g.setTransform(2,0,0,2,0,0);
     let zc=0;
     if(anim){
@@ -1074,12 +1141,15 @@ $('#modeHard').onclick=()=>{setModeUI('hard');beep(300,.08,'sawtooth',.06)};
 /* ---------- MAP side: opens a room with a 6-digit code ---------- */
 $('#btnMap').onclick=()=>{
   show('screenMap');
-  const mode=MODE,app=makeMap($('#mapRoot'),mode);
+  let mode=MODE,gen=1,app=null;                      // gen goes up every time the mode is switched, so old messages are ignored
   const code=String(Math.floor(Math.pow(10,CODE_LEN-1)+Math.random()*9*Math.pow(10,CODE_LEN-1)));
-  app.setCode(code);
   const gate=makeGate(STALE_MS),t0=Date.now();let link=null;
-  const toOwner=m=>link.send(Object.assign({},m,{to:gate.owner,mode}),gate.via);   // every message tells the Driver which mode we play
-  app.send=m=>{if(gate.owner)toOwner(m)};
+  const toOwner=m=>link.send(Object.assign({},m,{to:gate.owner,mode,gen}),gate.via);   // every message tells the Driver which mode (and which game) we are in
+  const H={send:m=>{if(gate.owner)toOwner(m)},switchTo:null};
+  const build=()=>{app=makeMap($('#mapRoot'),mode,H);app.setCode(code);app.send=m=>{if(gate.owner)toOwner(m)}};
+  build();
+  H.switchTo=to=>{if(to===mode)return;gen++;mode=to;app.destroy();build();refresh();
+    if(gate.owner){app.hb();setTimeout(()=>app.hb(),500);setTimeout(()=>app.hb(),1300)}};
   const refresh=()=>{
     if(gate.owner)app.setStatus('Driver connected ✅',true);
     else if(link.upCount()>0)app.setStatus('Waiting for Driver…',false);
@@ -1092,6 +1162,7 @@ $('#btnMap').onclick=()=>{
     if(r==='ignore')return;
     if(r==='left'||r==='new')refresh();
     if(r==='left')return;
+    if(m.gen!==undefined&&m.gen<gen)return;                      // a late message from the previous game
     app.onMsg(m);
   });
   setInterval(()=>{gate.expire();refresh();if(gate.owner)app.hb()},2000);
@@ -1115,7 +1186,7 @@ $('#btnGo').onclick=()=>{
   if(!new RegExp('^\\d{'+CODE_LEN+'}$').test(code)){bad('Please type all '+CODE_LEN+' numbers');return}
   if(joinLink){joinLink.close();joinLink=null}
   msg.style.color='#f4e8c1';msg.textContent='Connecting… keep both screens open';
-  const sid=getSid();let app=null,dead=false,lastHeard=0;const timers=[];
+  const sid=getSid();let app=null,dead=false,lastHeard=0,curGen=0;const timers=[];
   const stop=()=>{timers.forEach(clearInterval);timers.forEach(clearTimeout)};
   const fail=t=>{if(app||dead)return;dead=true;stop();bad(t);link.close()};
   const link=joinLink=makeLink(code,'exp',(m,via)=>{
@@ -1126,15 +1197,17 @@ $('#btnGo').onclick=()=>{
       return}
     lastHeard=Date.now();link.chosen=via;
     if(!app){                                                   // first reply from the MAP = we are in
-      stop();app=makeDriver($('#expRoot'),m.mode==='hard'?'hard':'easy');show('screenExp');
-      app.send=x=>link.send(Object.assign({},x,{sid}));
-      app.onConnected();
+      stop();curGen=m.gen||0;build(m.mode==='hard'?'hard':'easy');show('screenExp');
       timers.push(setInterval(()=>{
         app.ping();
         if(Date.now()-lastHeard>9000){link.chosen=null;app.say('Reconnecting…')}},2000));
     }
+    else if((m.gen||0)>curGen){curGen=m.gen;app.destroy();build(m.mode==='hard'?'hard':'easy')}   // the Map switched mode: follow it
     app.onMsg(m);
   });
+  const send=x=>link.send(Object.assign({},x,{sid,gen:curGen}));
+  const H={send:m=>send(m),switchTo:()=>{}};
+  const build=md=>{app=makeDriver($('#expRoot'),md,H);app.send=send;app.onConnected()};
   const hello=()=>{if(link.upCount())link.send({t:'hello',sid})};
   timers.push(setInterval(hello,1500));hello();
   timers.push(setTimeout(()=>{if(!link.upCount())fail('Cannot reach the connection servers. Check Wi-Fi / data.')},15000));
@@ -1146,9 +1219,13 @@ $('#codeIn').addEventListener('input',e=>{e.target.value=e.target.value.replace(
 
 $('#btnDemo').onclick=()=>{
   show('screenDemo');
-  const m=makeMap($('#demoMap'),MODE),e=makeDriver($('#demoExp'),MODE);
-  m.send=x=>setTimeout(()=>e.onMsg(x),0);e.send=x=>setTimeout(()=>m.onMsg(x),0);
-  m.setCode('DEMO');m.setStatus('Demo mode',true);e.onConnected();
+  let m=null,e=null;
+  const Hm={send:x=>setTimeout(()=>e&&e.onMsg(x),0),switchTo:to=>build(to)},Hd={send:x=>setTimeout(()=>m&&m.onMsg(x),0),switchTo:to=>build(to)};
+  const build=md=>{if(m)m.destroy();if(e)e.destroy();
+    m=makeMap($('#demoMap'),md,Hm);e=makeDriver($('#demoExp'),md,Hd);
+    m.send=x=>setTimeout(()=>e&&e.onMsg(x),0);e.send=x=>setTimeout(()=>m&&m.onMsg(x),0);
+    m.setCode('DEMO');m.setStatus('Demo mode',true);e.onConnected()};
+  build(MODE);
 };
 </script>
 </body>
