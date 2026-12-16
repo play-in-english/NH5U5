@@ -395,12 +395,13 @@ function bonk(){play((a,t)=>{const o=a.createOscillator(),g=a.createGain();o.typ
 
 /* ---------- POLICE SIREN: loops until stopped ---------- */
 let SIREN=null,SIREN_MUTED=false;
-function setMuted(v){SIREN_MUTED=v;document.querySelectorAll('.mute').forEach(b=>b.textContent=v?'🔇':'🔊');if(SIREN)SIREN.g.gain.value=v?0:.04}
+const SIREN_VOL=.014;   // siren loudness (was .04) - same sound, just quieter. Raise/lower this number to taste
+function setMuted(v){SIREN_MUTED=v;document.querySelectorAll('.mute').forEach(b=>b.textContent=v?'🔇':'🔊');if(SIREN)SIREN.g.gain.value=v?0:SIREN_VOL}
 function sirenStart(){
   if(SIREN)return;
   try{
     const a=audio(),o=a.createOscillator(),g=a.createGain();
-    o.type='sawtooth';o.frequency.value=700;g.gain.value=SIREN_MUTED?0:.04;
+    o.type='sawtooth';o.frequency.value=700;g.gain.value=SIREN_MUTED?0:SIREN_VOL;
     o.connect(g);g.connect(a.destination);o.start();
     let hi=true;
     const tick=()=>{const t=a.currentTime;o.frequency.cancelScheduledValues(t);o.frequency.setValueAtTime(o.frequency.value,t);
