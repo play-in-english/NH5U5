@@ -215,8 +215,8 @@ const COIN_PTS=10,CHEST_PTS=50;
    Players are never shown the per-block rate. */
 const FARE_RATE_MIN=400,FARE_RATE_MAX=500,BIG_FARE=2500;
 /* HARD MODE - POLICE ALERT */
-const FIRST_ALERT_MIN_MS=20000,FIRST_ALERT_MAX_MS=40000;   // first alert comes this long after the Driver joins
-const ALERT_MIN_MS=25000,ALERT_MAX_MS=55000;               // later alerts: random wait after the last one ends
+const FIRST_ALERT_MIN_MS=120000,FIRST_ALERT_MAX_MS=150000;   // first alert comes this long after the Driver joins (2 to 2.5 min)
+const ALERT_MIN_MS=120000,ALERT_MAX_MS=180000;             // later alerts: random wait after the last one ends (2 to 3 min)
 const POLICE_STEP_MS=2500;                                 // every police action (go straight / turn left / turn right) takes this long
 const HIDE_MAX_FROM_PASSENGER=3;      // the hiding place is at most this many blocks away from the waiting passenger
 const FINE_YEN=1000;                                       // fine if the police catch the red car
